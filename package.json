@@ -1,27 +1,19 @@
 {
-    "name": "template",
-    "version": "0.0.1",
-    "description": "personal template repo",
-    "license": "MIT",
-    "bin": {
-        "template": "bin/cli.js",
-        "template-mcp": "bin/mcp.js"
-    },
-    "homepage": "https://github.com/oliverjessner/fetchary#readme",
-    "bugs": {
-        "url": "https://github.com/oliverjessner/fetchary/issues"
-    },
-    "author": {
-        "name": "oliverjessner",
-        "url": "https://oliverjessner.at"
-    },
-    "repository": {
-        "type": "git",
-        "url": "git+https://github.com/oliverjessner/fetchary.git"
-    },
-    "type": "commonjs",
-    "main": "index.js",
-    "scripts": {
-        "test": "echo \"Error: no test specified\" && exit 1"
-    }
+  "name": "cloutdock",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Native macOS Dock app for your social audience",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oliverjessner/CloutDock.git"
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "test": "node --test engine/test/*.test.cjs",
+    "test:swift": "swift test",
+    "build:macos": "bash scripts/build-macos.sh"
+  }
 }

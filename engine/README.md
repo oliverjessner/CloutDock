@@ -1,0 +1,100 @@
+# Fetchary bridge
+
+The native app starts a fresh `node worker.cjs fetch|login|logout` process for each
+operation. The first stdin line is a JSON request:
+
+```json
+{"account":{"id":"UUID","platform":"github","url":"https://github.com/example","useSession":false},"sessionDir":"/absolute/private/sessions"}
+```
+
+Only `login` expects another line. When the worker emits `{"type":"login_ready"}`,
+the app offers the user a confirmation action. Send `{"action":"confirm"}` only
+after the user finishes signing in. `{"action":"cancel"}`, EOF, a deadline, or
+SIGTERM cancels without deliberately saving a new session. Credentials are entered
+in the platform's visible browser and never forwarded through this protocol.
+
+The result for `fetch` has these keys:
+
+```json
+{"type":"result","accountId":"UUID","count":127,"metric":"followers","approximate":false,"status":"available","reason":null,"fetchedAt":"2026-11-29T12:00:00.000Z","source":"profile.followers"}
+```
+
+- `count: null` is unavailable and must not replace a previous observation.
+- `count: 0` is a genuine observed zero.
+- `metric` is `subscribers` for YouTube and Telegram, otherwise `followers`.
+- `approximate: null` means unknown precision. It must not be presented as exact.
+- A guarded matching public value can accompany `status: login_required`. Retain
+  that status in the interface even when the value is usable.
+- An observation timestamp is not evidence of account uniqueness. Summed counts
+  are subscriptions across accounts, not distinct people or reach.
+- `source` identifies the Fetchary parser field; it is not HTML or executable UI.
+- Errors are bounded, sanitized reason codes. No raw HTML, cookies, or upstream
+  exception details are returned.
+
+Supported platform IDs: `instagram`, `tiktok`, `linkedin`, `youtube`, `x`,
+`threads`, `twitch`, `github`, `telegram`. Full HTTPS profile/channel URLs only;
+post URLs and GitHub repository counters are intentionally rejected.
+
+## Lifecycle and dependency
+
+The app uses Fetchary commit
+`98b7fbe04730d9f6c61d671cdcca8533d79d3ed8` (package version 3.0.0). The published npm
+version was unavailable in the build environment, so `package.json` pins the
+GitHub source archive. Its `postinstall` downloads the matching Chrome for
+Testing. A macOS bundle must include both Node 26+ and the installed engine tree,
+including `node_modules/fetchary/.fetchary-browsers`.
+`package-lock.json` records dependency versions and integrity hashes. Build with
+`npm ci --omit=dev` so the checked dependency tree is reproducible.
+
+Fetchary's public `launchBrowser` option is wrapped to close browsers before
+worker exit. Resolving the package's matching Chrome executable currently uses
+the **pinned internal** `src/capture/browser-runtime.js` launcher because Fetchary
+does not expose public browser-disposal or executable-resolution APIs. Recheck
+this adapter before changing the Fetchary pin. The worker forwards the original
+launch settings unchanged (including network guards and verified TLS).
+
+Each fetch gets a 65-second overall deadline, with Fetchary request phases limited
+to 30 seconds. Login gets five minutes. Cleanup waits up to four seconds for each
+owned Chromium browser before terminating that browser’s process group. The worker also emits `{ "type": "browser_pid", "pid": 12345 }` for each owned browser. The native host retains these PIDs and allows a cleanup margin before force-stopping a worker and its known browser groups.
+
+The native host removes inherited Node/Puppeteer overrides before launch; the worker clears them again before resolving Fetchary and launching Chrome. The pinned package-local browser remains independent of the current directory and a home Puppeteer cache.
+
+Session names are `cloutdock-<account.id>`. The explicit app-private session directory
+is passed to Fetchary. Fetchary persists session cookies with private POSIX
+permissions but **does not encrypt them**. No Chrome cookie import is performed.
+Public extractions do not access saved sessions. The native app must opt in with
+`useSession: true` for an explicitly connected account.
+
+## Verification
+
+`npm test` runs pure unit/integration tests using injected Fetchary responses,
+including missing/zero values, subscriber selection, unknown precision, URL
+validation, authentication confirmation/cancellation, deadlines and bounded
+NDJSON. These tests do not contact any user's social accounts and do not establish
+live availability on individual platforms. Tests run without installing Fetchary;
+the actual worker requires Node 26+ and its pinned dependency.
+
+The native validator and bridge use the same URL fixtures in
+`tests/fixtures/profile-urls.json`. Host aliases, case-insensitive handles,
+tracking parameters and Telegram `/s/` preview links canonicalize to one profile.
+YouTube `/channel/` IDs retain their case. Encoded dot/slash/backslash paths,
+control characters, posts, videos, repository paths and explicit ports are rejected.
+
+A separate opt-in browser integration check is available:
+
+```bash
+node engine/test/worker-lifecycle-live.cjs
+```
+
+It opens the packaged Chrome without supplying credentials, checks cancellation,
+browser closing, SIGTERM, a shortened three-second deadline, explicit confirmation,
+private session permissions, preservation of a previous session on cancellation,
+and account-specific removal. It runs workers from the system temporary directory
+with deliberately invalid inherited Puppeteer paths. An anonymous saved session
+is immediately removed. This check does not establish an authenticated login or
+live extraction support for each social platform. The production deadline remains
+five minutes; only the imported `main` test entry receives a shorter deadline.
+
+Captured local results are in `docs/evidence/github-worker-live.json` and
+`docs/evidence/worker-lifecycle.json`. The GitHub response reported unknown
+precision, which is preserved as `approximate: null`.

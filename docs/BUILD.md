@@ -1,0 +1,51 @@
+# Build CloutDock on macOS
+
+Requirements: macOS 14+, Xcode Command Line Tools with Swift 5.9+, Internet access for the initial runtime and browser downloads. The build targets the architecture of the build Mac (Apple Silicon or Intel); it does not produce a universal binary.
+
+```bash
+bash scripts/build-macos.sh
+```
+
+Output: `dist/CloutDock.app`. Open it in Finder. Existing app bundles are retained as `CloutDock.previous.app`, with a timestamp when necessary.
+
+The script downloads the official portable Node.js 26.13.1 archive, validates its pinned SHA-256, installs the exact Fetchary archive through `engine/package-lock.json`, verifies its API and matching package-local Chrome, runs the Node tests, compiles Swift, generates the existing icon artwork, packages all runtime files and signs the app ad hoc. Node is bundled from the official distribution because Homebrew Node depends on machine-specific libraries. No account credentials or signing identity are required.
+
+## Dependency contract
+
+Fetchary is pinned to `98b7fbe04730d9f6c61d671cdcca8533d79d3ed8`, package version 3.0.0, Node >=26. The dependency pin, resolved versions and integrity hashes from the supplied prototype are retained. npm did not provide 3.0.0 when this app was built.
+
+Public APIs used: `extractSocialInsights`, `login`, `logout`, and their `launchBrowser` option. One internal path, `src/capture/browser-runtime.js`, resolves the matching browser. It is bound to this commit and checked by `scripts/verify-engine.cjs`; review it before a Fetchary upgrade. See [engine protocol](../engine/README.md) and [sources](SOURCES.md).
+
+The bundle contains `Contents/MacOS/runtime/node` and the complete `Contents/Resources/engine` tree, including Fetchary's `.fetchary-browsers` directory. Runtime paths derive from the bundle, independently of the working directory. Node startup hooks, external TLS overrides and all inherited Puppeteer overrides are removed before worker launch.
+
+## Local state
+
+Normal data directory: `~/Library/Application Support/CloutDock/`.
+
+- `state.json`: settings, configured accounts and actual measurements; directory permissions `700`, file permissions `600`.
+- `sessions/`: Fetchary's separate, unencrypted cookie files, private permissions. Names are scoped to the account UUID. An account's local session is removed before deleting or changing its identity, including interrupted-login leftovers.
+
+Writes validate the state, write and synchronize a private temporary file, then atomically rename it over the previous state. Failed writes preserve the previous file. Corrupt or incompatible files remain intact and produce a visible storage error. Do not replace a broken file before retaining a copy for inspection.
+
+For isolated developer checks, `CLOUTDOCK_DATA_DIR` may specify an absolute data directory. `CLOUTDOCK_NODE_PATH` and `CLOUTDOCK_ENGINE_PATH` are explicit developer overrides for the worker; ordinary launches need none of them. These overrides are distinct from the stripped Node/Puppeteer environment variables.
+
+## Verification
+
+```bash
+npm test
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test
+```
+
+On this Mac the selected Command Line Tools lack XCTest; the command-scoped `DEVELOPER_DIR` above uses the installed full Xcode without changing `xcode-select`. Swift tests include actual subprocess/pipe/cancellation checks and use the downloaded Node when available. `CLOUTDOCK_TEST_NODE` can explicitly select a Node binary for those tests. The shared URL fixtures are tested by both Swift and Node.
+
+Optional live browser lifecycle checks (opens temporary Chrome windows, performs no authenticated login):
+
+```bash
+node engine/test/worker-lifecycle-live.cjs
+```
+
+See [actual validation](VALIDATION.md) and the [Mac acceptance checklist](MAC_ACCEPTANCE.md). Offline fixtures establish integration behavior; they do not prove live support for every platform.
+
+## Public distribution
+
+The local app is ad hoc signed. Developer-ID signing, hardened-runtime entitlements for Node, signing of nested browser components and Apple notarization still require a separate release process. Upstream Chrome signatures and component licenses are preserved by this development build. No notarized release or Intel acceptance is claimed.

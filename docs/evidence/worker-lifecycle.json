@@ -1,0 +1,184 @@
+{
+  "testedAt": "2026-11-29T19:22:32.861Z",
+  "node": "v26.13.1",
+  "cwd": "/var/folders/c0/qgmgxt5n0dqdg0yv4cwdgsc40000gn/T",
+  "authenticatedLogin": false,
+  "deadlineTestOverrideMs": 3000,
+  "allPassed": true,
+  "cases": [
+    {
+      "operation": "login",
+      "action": "cancel",
+      "elapsedMs": 1444,
+      "exitCode": 1,
+      "signal": null,
+      "events": [
+        {
+          "type": "browser_pid",
+          "pid": 93766
+        },
+        {
+          "type": "login_ready"
+        },
+        {
+          "type": "error",
+          "message": "Der Vorgang konnte nicht abgeschlossen werden. Bitte später erneut versuchen.",
+          "code": "operation_failed"
+        }
+      ],
+      "stderrBytes": 0,
+      "savedSession": false,
+      "sessionMode": null,
+      "browserAlive": false,
+      "browserGroupAlive": false
+    },
+    {
+      "operation": "login",
+      "action": "closeBrowser",
+      "elapsedMs": 1205,
+      "exitCode": 1,
+      "signal": null,
+      "events": [
+        {
+          "type": "browser_pid",
+          "pid": 93791
+        },
+        {
+          "type": "login_ready"
+        },
+        {
+          "type": "error",
+          "message": "Der Vorgang konnte nicht abgeschlossen werden. Bitte später erneut versuchen.",
+          "code": "operation_failed"
+        }
+      ],
+      "stderrBytes": 0,
+      "savedSession": false,
+      "sessionMode": null,
+      "browserAlive": false,
+      "browserGroupAlive": false
+    },
+    {
+      "operation": "login",
+      "action": "terminate",
+      "elapsedMs": 1347,
+      "exitCode": 1,
+      "signal": null,
+      "events": [
+        {
+          "type": "browser_pid",
+          "pid": 93811
+        },
+        {
+          "type": "login_ready"
+        },
+        {
+          "type": "error",
+          "message": "Vorgang abgebrochen.",
+          "code": "cancelled"
+        }
+      ],
+      "stderrBytes": 0,
+      "savedSession": false,
+      "sessionMode": null,
+      "browserAlive": false,
+      "browserGroupAlive": false
+    },
+    {
+      "operation": "login",
+      "action": "deadline",
+      "elapsedMs": 3106,
+      "exitCode": 1,
+      "signal": null,
+      "events": [
+        {
+          "type": "browser_pid",
+          "pid": 93830
+        },
+        {
+          "type": "login_ready"
+        },
+        {
+          "type": "error",
+          "message": "Der Vorgang hat zu lange gedauert.",
+          "code": "deadline"
+        }
+      ],
+      "stderrBytes": 0,
+      "savedSession": false,
+      "sessionMode": null,
+      "browserAlive": false,
+      "browserGroupAlive": false
+    },
+    {
+      "operation": "login",
+      "action": "confirm",
+      "elapsedMs": 1369,
+      "exitCode": 0,
+      "signal": null,
+      "events": [
+        {
+          "type": "browser_pid",
+          "pid": 93857
+        },
+        {
+          "type": "login_ready"
+        },
+        {
+          "type": "login_complete",
+          "accountId": "123e4567-e89b-12d3-a456-426614174000"
+        }
+      ],
+      "stderrBytes": 0,
+      "savedSession": true,
+      "sessionMode": "600",
+      "browserAlive": false,
+      "browserGroupAlive": false
+    },
+    {
+      "operation": "login",
+      "action": "cancel",
+      "elapsedMs": 1412,
+      "exitCode": 1,
+      "signal": null,
+      "events": [
+        {
+          "type": "browser_pid",
+          "pid": 93876
+        },
+        {
+          "type": "login_ready"
+        },
+        {
+          "type": "error",
+          "message": "Der Vorgang konnte nicht abgeschlossen werden. Bitte später erneut versuchen.",
+          "code": "operation_failed"
+        }
+      ],
+      "stderrBytes": 0,
+      "savedSession": true,
+      "sessionMode": "600",
+      "browserAlive": false,
+      "browserGroupAlive": false,
+      "previousSessionPreserved": true
+    },
+    {
+      "operation": "logout",
+      "action": null,
+      "elapsedMs": 127,
+      "exitCode": 0,
+      "signal": null,
+      "events": [
+        {
+          "type": "logout_complete",
+          "accountId": "123e4567-e89b-12d3-a456-426614174000"
+        }
+      ],
+      "stderrBytes": 0,
+      "savedSession": false,
+      "sessionMode": null,
+      "browserAlive": false,
+      "browserGroupAlive": false
+    }
+  ]
+}

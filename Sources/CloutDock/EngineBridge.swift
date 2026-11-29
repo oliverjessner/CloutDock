@@ -1,0 +1,436 @@
+import Foundation
+import Darwin
+
+private struct WorkerAccount: Encodable {
+    let id: String
+    let platform: String
+    let url: String
+    let useSession: Bool
+    init(_ account: SocialAccount) {
+        id = account.id
+        platform = account.platform.rawValue
+        url = account.url
+        useSession = account.useSession
+    }
+}
+
+private struct WorkerRequest: Encodable {
+    let account: WorkerAccount
+    let sessionDir: String
+}
+
+struct WorkerMessage: Decodable {
+    var type: String
+    var pid: Int32?
+    var accountId: String?
+    var count: Int?
+    var metric: AudienceMetric?
+    var approximate: Bool?
+    var status: InsightStatus?
+    var reason: String?
+    var fetchedAt: String?
+    var source: String?
+    var message: String?
+}
+
+struct FetchedAudience {
+    let count: Int?
+    let metric: AudienceMetric
+    let approximate: Bool?
+    let status: InsightStatus
+    let reason: String?
+    let date: Date
+    let source: String?
+}
+
+/// There is exactly one child operation at a time. Shell commands and shell
+/// interpolation are deliberately absent; Process gets individual arguments.
+@MainActor
+final class EngineBridge {
+    private var active: WorkerProcess?
+
+    private func worker() throws -> WorkerProcess {
+        guard active == nil else { throw AppFailure.message("Ein anderer Abruf läuft noch.") }
+        let environment = ProcessInfo.processInfo.environment
+        let node: URL
+        if let override = environment["CLOUTDOCK_NODE_PATH"], !override.isEmpty {
+            node = URL(fileURLWithPath: override)
+        } else {
+            node = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/runtime/node")
+        }
+        let script: URL
+        if let override = environment["CLOUTDOCK_ENGINE_PATH"], !override.isEmpty {
+            let path = URL(fileURLWithPath: override)
+            script = path.pathExtension == "cjs" ? path : path.appendingPathComponent("worker.cjs")
+        } else {
+            guard let resources = Bundle.main.resourceURL else {
+                throw AppFailure.message("Das App-Paket ist unvollständig. Bitte die App mit scripts/build-macos.sh bauen.")
+            }
+            script = resources.appendingPathComponent("engine/worker.cjs")
+        }
+        guard FileManager.default.isExecutableFile(atPath: node.path),
+              FileManager.default.fileExists(atPath: script.path) else {
+            throw AppFailure.message("Die mitgelieferte Fetchary-Engine fehlt. Bitte die App mit scripts/build-macos.sh bauen.")
+        }
+        return WorkerProcess(node: node, script: script)
+    }
+
+    func fetch(_ account: SocialAccount, sessionDirectory: URL) async throws -> FetchedAudience {
+        let operation = try worker()
+        active = operation
+        defer { if active === operation { active = nil } }
+        let messages = try await operation.run(
+            command: "fetch", account: account, sessionDirectory: sessionDirectory,
+            timeout: 75, onMessage: { _ in }
+        )
+        guard let result = messages.last(where: { $0.type == "result" }),
+              result.accountId == account.id,
+              let metric = result.metric, metric == account.platform.metric,
+              let status = result.status, let timestamp = result.fetchedAt,
+              let date = DisplayFormat.parseISO8601(timestamp),
+              result.count.map({ $0 >= 0 && $0 <= 9_007_199_254_740_991 }) ?? true else {
+            throw AppFailure.message("Die Fetchary-Engine hat eine ungültige Antwort geliefert.")
+        }
+        return FetchedAudience(
+            count: result.count, metric: metric, approximate: result.approximate,
+            status: status, reason: result.reason, date: date, source: result.source
+        )
+    }
+
+    func login(_ account: SocialAccount, sessionDirectory: URL, onReady: @escaping @MainActor () -> Void) async throws {
+        let operation = try worker()
+        active = operation
+        defer { if active === operation { active = nil } }
+        let messages = try await operation.run(
+            command: "login", account: account, sessionDirectory: sessionDirectory,
+            timeout: 315, onMessage: { message in
+                if message.type == "login_ready" { Task { @MainActor in onReady() } }
+            }
+        )
+        guard messages.contains(where: { $0.type == "login_complete" && $0.accountId == account.id }) else {
+            throw AppFailure.message("Die Anmeldung wurde nicht gespeichert.")
+        }
+    }
+
+    func confirmLogin() { active?.send(action: "confirm") }
+    func cancel() { active?.cancel() }
+
+    func logout(_ account: SocialAccount, sessionDirectory: URL) async throws {
+        let operation = try worker()
+        active = operation
+        defer { if active === operation { active = nil } }
+        let messages = try await operation.run(
+            command: "logout", account: account, sessionDirectory: sessionDirectory,
+            timeout: 15, onMessage: { _ in }
+        )
+        guard messages.contains(where: { $0.type == "logout_complete" && $0.accountId == account.id }) else {
+            throw AppFailure.message("Die lokale Sitzung konnte nicht entfernt werden.")
+        }
+    }
+}
+
+/// All process state lives on this serial queue. Dedicated readers drain stdout
+/// and stderr, so a full pipe never blocks the main/UI thread. stdout is bounded
+/// and must contain NDJSON; arbitrary diagnostics are never shown as metrics.
+final class WorkerProcess: @unchecked Sendable {
+    private let node: URL
+    private let script: URL
+    private let queue = DispatchQueue(label: "at.oliverjessner.cloutdock.worker")
+    private var process: Process?
+    private var input: FileHandle?
+    private var outputBuffer = Data()
+    private var outputBytes = 0
+    private var errorBytes = 0
+    private var browserPIDs: Set<Int32> = []
+    private var messages: [WorkerMessage] = []
+    private var completion: CheckedContinuation<[WorkerMessage], Error>?
+    private var onMessage: ((WorkerMessage) -> Void)?
+    private var exitCode: Int32?
+    private var stdoutFinished = false
+    private var stderrFinished = false
+    private var completed = false
+    private var cancellationRequested = false
+    private var forcedError: Error?
+    private var stopRequested = false
+    private var browserCleanupStartedAt: Date?
+    private var browserCleanupPollScheduled = false
+
+    init(node: URL, script: URL) {
+        self.node = node
+        self.script = script
+    }
+
+    func run(command: String, account: SocialAccount, sessionDirectory: URL,
+             timeout: TimeInterval, onMessage: @escaping (WorkerMessage) -> Void) async throws -> [WorkerMessage] {
+        let request = WorkerRequest(account: WorkerAccount(account), sessionDir: sessionDirectory.path)
+        var payload = try JSONEncoder().encode(request)
+        payload.append(0x0A)
+        guard payload.count <= 16_384 else {
+            throw AppFailure.message("Die Anfrage an Fetchary ist zu groß.")
+        }
+        return try await withTaskCancellationHandler(operation: {
+            try await withCheckedThrowingContinuation { continuation in
+                queue.async {
+                    self.completion = continuation
+                    self.onMessage = onMessage
+                    if self.cancellationRequested {
+                        self.finish(.failure(AppFailure.cancelled))
+                        return
+                    }
+                    self.start(command: command, payload: payload, timeout: timeout)
+                }
+            }
+        }, onCancel: { self.cancel() })
+    }
+
+    private func start(command: String, payload: Data, timeout: TimeInterval) {
+        let child = Process()
+        let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
+        child.executableURL = node
+        child.arguments = [script.path, command]
+        child.currentDirectoryURL = script.deletingLastPathComponent()
+        var environment = ProcessInfo.processInfo.environment
+        // External Node startup hooks are inappropriate for a bundled engine.
+        environment.removeValue(forKey: "NODE_OPTIONS")
+        environment.removeValue(forKey: "NODE_PATH")
+        environment.removeValue(forKey: "NODE_EXTRA_CA_CERTS")
+        environment.removeValue(forKey: "NODE_TLS_REJECT_UNAUTHORIZED")
+        for key in Array(environment.keys) where key.hasPrefix("PUPPETEER_") {
+            environment.removeValue(forKey: key)
+        }
+        child.environment = environment
+        child.standardInput = stdin
+        child.standardOutput = stdout
+        child.standardError = stderr
+        child.terminationHandler = { [weak self] ended in
+            guard let self else { return }
+            self.queue.async {
+                self.exitCode = ended.terminationStatus
+                // A crashed worker cannot perform its own browser cleanup. Do
+                // this before waiting for EOF: Chrome may still hold the pipes.
+                self.cleanUpBrowserGroups()
+                self.finishIfDrained()
+            }
+        }
+        process = child
+        input = stdin.fileHandleForWriting
+        do {
+            try child.run()
+        } catch {
+            finish(.failure(AppFailure.message("Die Fetchary-Engine konnte nicht gestartet werden.")))
+            return
+        }
+
+        drain(stdout.fileHandleForReading, isStandardOutput: true)
+        drain(stderr.fileHandleForReading, isStandardOutput: false)
+        do {
+            try input?.write(contentsOf: payload)
+            if command != "login" {
+                try input?.close()
+                input = nil
+            }
+        } catch {
+            abort(AppFailure.message("Die Anfrage konnte nicht an Fetchary übergeben werden."))
+            return
+        }
+        queue.asyncAfter(deadline: .now() + timeout) { [weak self] in
+            guard let self, !self.completed else { return }
+            self.abort(AppFailure.message("Zeitüberschreitung. Der letzte bekannte Stand bleibt erhalten."))
+        }
+    }
+
+    private func drain(_ handle: FileHandle, isStandardOutput: Bool) {
+        DispatchQueue.global(qos: .utility).async { [self] in
+            do {
+                var buffer = [UInt8](repeating: 0, count: 8192)
+                while true {
+                    // Foundation's read(upToCount:) can wait for its entire
+                    // requested length. A login-ready line must be delivered
+                    // while the worker remains alive and waits for confirmation.
+                    let count = Darwin.read(handle.fileDescriptor, &buffer, 8192)
+                    if count == 0 { break }
+                    if count < 0 {
+                        if errno == EINTR { continue }
+                        throw AppFailure.message("Die Verbindung zur Fetchary-Engine wurde unterbrochen.")
+                    }
+                    let data = Data(buffer.prefix(count))
+                    if isStandardOutput {
+                        // Apply backpressure here. Enqueuing every chunk with
+                        // async could retain an unbounded number of Data objects
+                        // before the serial queue observes the output limit.
+                        queue.sync { self.receive(data) }
+                    }
+                    else {
+                        queue.sync {
+                            self.errorBytes += data.count
+                            if self.errorBytes > 1_048_576 && self.forcedError == nil && !self.completed {
+                                self.abort(AppFailure.message("Die Diagnoseausgabe von Fetchary ist zu groß."))
+                            }
+                        }
+                    }
+                    // Never surface browser diagnostics or session contents.
+                }
+            } catch {
+                queue.async {
+                    if !self.completed {
+                        self.abort(AppFailure.message("Die Verbindung zur Fetchary-Engine wurde unterbrochen."))
+                    }
+                }
+            }
+            try? handle.close()
+            queue.async {
+                if isStandardOutput { self.stdoutFinished = true }
+                else { self.stderrFinished = true }
+                self.finishIfDrained()
+            }
+        }
+    }
+
+    private func receive(_ chunk: Data) {
+        guard !completed else { return }
+        outputBytes += chunk.count
+        guard outputBytes <= 1_048_576, outputBuffer.count + chunk.count <= 65_536, messages.count <= 128 else {
+            abort(AppFailure.message("Die Fetchary-Antwort ist zu groß oder ungültig."))
+            return
+        }
+        outputBuffer.append(chunk)
+        while let newline = outputBuffer.firstIndex(of: 0x0A) {
+            let line = Data(outputBuffer[..<newline])
+            outputBuffer.removeSubrange(...newline)
+            if line.isEmpty { continue }
+            guard messages.count < 128 else {
+                abort(AppFailure.message("Die Fetchary-Engine hat zu viele Antworten geliefert."))
+                return
+            }
+            do {
+                let message = try JSONDecoder().decode(WorkerMessage.self, from: line)
+                if message.type == "browser_pid", let pid = message.pid, pid > 1 {
+                    browserPIDs.insert(pid)
+                    if exitCode != nil { cleanUpBrowserGroups() }
+                }
+                messages.append(message)
+                if forcedError == nil { onMessage?(message) }
+            } catch {
+                abort(AppFailure.message("Die Fetchary-Antwort konnte nicht gelesen werden."))
+                return
+            }
+        }
+    }
+
+    private func finishIfDrained() {
+        guard !completed, let code = exitCode else { return }
+        cleanUpBrowserGroups()
+        guard stdoutFinished, stderrFinished, browserPIDs.isEmpty else { return }
+        if let forcedError {
+            finish(.failure(forcedError))
+        } else if let error = messages.last(where: { $0.type == "error" }) {
+            finish(.failure(AppFailure.message(error.message ?? "Der Vorgang konnte nicht abgeschlossen werden.")))
+        } else if code != 0 {
+            finish(.failure(AppFailure.message("Fetchary hat den Vorgang beendet (Code \(code)). Der letzte Stand bleibt erhalten.")))
+        } else if !outputBuffer.isEmpty {
+            finish(.failure(AppFailure.message("Die Fetchary-Antwort ist unvollständig.")))
+        } else {
+            finish(.success(messages))
+        }
+    }
+
+    func send(action: String) {
+        guard action == "confirm" || action == "cancel" else { return }
+        queue.async {
+            guard !self.completed, let input = self.input else { return }
+            do {
+                var data = try JSONEncoder().encode(["action": action])
+                data.append(0x0A)
+                try input.write(contentsOf: data)
+            } catch {
+                self.abort(AppFailure.message("Die Anmeldebestätigung konnte nicht übergeben werden."))
+            }
+        }
+    }
+
+    func cancel() {
+        queue.async {
+            self.cancellationRequested = true
+            guard !self.completed else { return }
+            // Cancellation may precede installation of the continuation.
+            if self.process == nil {
+                if self.completion != nil { self.finish(.failure(AppFailure.cancelled)) }
+            } else {
+                self.abort(AppFailure.cancelled)
+            }
+        }
+    }
+
+    private func abort(_ error: Error) {
+        guard !completed else { return }
+        if forcedError == nil { forcedError = error }
+        stopChild()
+        finishIfDrained()
+    }
+
+    private func stopChild() {
+        try? input?.close()
+        input = nil
+        guard !stopRequested else { return }
+        stopRequested = true
+        if let child = process, child.isRunning {
+            child.terminate() // Give the worker time for its four-second cleanup.
+        }
+        queue.asyncAfter(deadline: .now() + 5) {
+            guard !self.completed else { return }
+            self.cleanUpBrowserGroups()
+            self.finishIfDrained()
+        }
+        queue.asyncAfter(deadline: .now() + 6) {
+            guard !self.completed else { return }
+            self.cleanUpBrowserGroups(force: true)
+            if let child = self.process, child.isRunning {
+                Darwin.kill(child.processIdentifier, SIGKILL)
+            }
+        }
+        queue.asyncAfter(deadline: .now() + 7) {
+            guard !self.completed else { return }
+            self.cleanUpBrowserGroups(force: true)
+            // A pipe unexpectedly inherited by another process must not leave
+            // the engine slot occupied indefinitely. All known browser groups
+            // must nevertheless be gone before releasing the continuation.
+            if self.process?.isRunning != true, self.browserPIDs.isEmpty {
+                self.finish(.failure(self.forcedError ?? AppFailure.cancelled))
+            }
+        }
+    }
+
+    private func cleanUpBrowserGroups(force: Bool = false) {
+        guard !completed else { return }
+        // Probe the GROUP rather than its leader. Renderer descendants can
+        // outlive the original browser PID and still keep output pipes open.
+        browserPIDs = Set(browserPIDs.filter { pid in
+            let result = Darwin.kill(-pid, 0)
+            return result == 0 || errno == EPERM
+        })
+        guard !browserPIDs.isEmpty else { return }
+        if browserCleanupStartedAt == nil { browserCleanupStartedAt = Date() }
+        let shouldKill = force || Date().timeIntervalSince(browserCleanupStartedAt!) >= 1
+        for pid in browserPIDs {
+            Darwin.kill(-pid, shouldKill ? SIGKILL : SIGTERM)
+        }
+        guard !browserCleanupPollScheduled else { return }
+        browserCleanupPollScheduled = true
+        queue.asyncAfter(deadline: .now() + 0.05) {
+            guard !self.completed else { return }
+            self.browserCleanupPollScheduled = false
+            self.cleanUpBrowserGroups()
+            self.finishIfDrained()
+        }
+    }
+
+    private func finish(_ result: Result<[WorkerMessage], Error>) {
+        guard !completed, let completion else { return }
+        completed = true
+        self.completion = nil
+        self.onMessage = nil
+        try? input?.close()
+        input = nil
+        completion.resume(with: result)
+    }
+}

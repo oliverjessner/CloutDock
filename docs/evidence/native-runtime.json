@@ -1,0 +1,13 @@
+{
+  "observedAt": "2026-11-29T19:37:09.547621+00:00",
+  "pid": 97407,
+  "lsofCWD": "p97407\nfcwd\nn/\n",
+  "launch": "CUA/LaunchServices and Finder reopen",
+  "quitWhileLogin": "CmdQ from native login overlay completed; bundled app/node/Chrome process census then zero",
+  "windowClose": "process remained running; Finder double-click reopened overview through applicationShouldHandleReopen",
+  "systemAppearanceRestored": {
+    "appearance": "Dark",
+    "reduceTransparency": false,
+    "increaseContrast": false
+  }
+}

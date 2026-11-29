@@ -1,0 +1,11 @@
+{
+  "afterNativeRemoval": {
+    "accounts": [],
+    "lastRefreshFinishedAt": "2026-11-29T19:35:37Z",
+    "refreshInterval": 21600,
+    "showDockBadge": true,
+    "version": 1
+  },
+  "remainingBundledProcesses": 0,
+  "testStateRemovedForFreshUserLaunch": true
+}
