@@ -29,7 +29,18 @@ Language selection is saved on your Mac and also controls numbers, dates, status
 
 ## Install
 
-Requires macOS 14 or newer. Open the locally built `dist/CloutDock.app`, or copy it into Applications. Launching the app adds its total to the menu bar. The app includes its own runtime and browser; using it does not require a separate Node installation.
+Requires macOS 14 or newer on Apple Silicon (M1 or later).
+
+**Download:** Get the ARM64 `.dmg` from the [latest GitHub release](https://github.com/oliverjessner/CloutDock/releases/latest), open it and drag `CloutDock.app` into Applications.
+
+**Homebrew:**
+
+```sh
+brew update
+brew install --cask oliverjessner/tap/cloutdock
+```
+
+Launch CloutDock from Applications to add its total to the menu bar. The app includes its own runtime and browser; using it does not require a separate Node installation.
 
 Build the local app with `npm run build:macos`, or create its release DMG with `npm run dist:mac`.
 
