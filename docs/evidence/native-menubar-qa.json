@@ -1,0 +1,26 @@
+{
+  "testedAt": "2026-11-29T21:44:12.535830+00:00",
+  "nativePopoverObserved": true,
+  "popoverSettingsAndNameEntryWorked": true,
+  "liveGitHubCount": 76,
+  "closedPopoverKeptProcessAlive": true,
+  "reopenWithoutRestartWorked": true,
+  "popoverQuitWorked": true,
+  "legacyFalseSettingRetained": true,
+  "LSUIElement": true,
+  "regularAppLaunchServices": [
+    "113) \"CloutDock\" ASN:0x0-0x60d60d: (in front) ",
+    "    bundleID=\"at.oliverjessner.cloutdock\"",
+    "    bundle path=\"/Users/oli/github/oj/CloutDock/dist/CloutDock.app\"",
+    "    executable path=\"/Users/oli/github/oj/CloutDock/dist/CloutDock.app/Contents/MacOS/CloutDock\"",
+    "    pid = 33346 token=[sess=100021 pid=33346 uid:501,501,501 g:20,20 pV:606607] type=\"UIElement\" flavor=3 Version=\"1\" fileType=\"APPL\" creator=\"????\" Arch=ARM64 ",
+    "    coalition: 11693  { 33346 33348 }"
+  ],
+  "userAccountCountPreserved": 3,
+  "userOriginalMeasurementsPreserved": true,
+  "regularAppRestartedWithNewUI": true,
+  "nodeTests": 33,
+  "swiftTests": 35,
+  "statusButtonDirectComputerUseAccessible": false,
+  "popoverOpenedViaReopenDuringQA": true
+}

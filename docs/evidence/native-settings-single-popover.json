@@ -1,0 +1,19 @@
+{
+  "testedAt": "2026-11-30T16:51:57.130211+00:00",
+  "settingsAXRole": "popover",
+  "additionalSettingsSheetRemoved": true,
+  "nativeScreenshot": "native-settings-single-popover.png",
+  "doneReturnedToOverviewInSamePopover": true,
+  "settingsReopenedWithKeyboardShortcut": true,
+  "accountEditorStillPresentedAsSheet": true,
+  "editorCancelledWithoutChanges": true,
+  "regularAppRebuiltAndRestarted": true,
+  "accountCountPreserved": 7,
+  "allOriginalMeasurementsPreserved": true,
+  "languageAndPreferencesPreserved": true,
+  "swiftReleaseBuildPassed": true,
+  "engineTestsPassedDuringBuild": 34,
+  "swiftModelSuiteRerun": false,
+  "deepStrictSignatureVerified": true,
+  "popoverOpenedViaLaunchServicesReopen": true
+}

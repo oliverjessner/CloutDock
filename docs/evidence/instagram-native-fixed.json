@@ -1,0 +1,19 @@
+{
+  "testedAt": "2026-11-30T15:59:30.518526+00:00",
+  "app": "dist/CloutDock.app",
+  "nativePopoverObserved": true,
+  "instagramCount": 1056,
+  "instagramSource": "user.follower_count",
+  "authenticated": false,
+  "coverageSentenceAbsentFromNativePopover": true,
+  "menuBarApproximationSignAbsentInFormatTests": true,
+  "menuBarDirectVisualInspection": false,
+  "popoverOpenedViaLaunchServicesReopen": true,
+  "preservedAccountCount": 4,
+  "allExistingSamplesPreserved": true,
+  "latestTotal": 18717,
+  "nodeTestsPassed": 34,
+  "swiftTestsPassed": 35,
+  "signatureDeepStrictVerified": true,
+  "regularAppRestartedWithNewBuild": true
+}

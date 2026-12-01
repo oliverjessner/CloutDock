@@ -1,0 +1,24 @@
+{
+  "testedAt": "2026-11-30T17:12:02.177039+00:00",
+  "regularAppProcessObserved": true,
+  "regularAppRestartedWithNewBundle": true,
+  "verification": "actual regular AppStore persisted measurement after normal refresh",
+  "threads": {
+    "count": 1500,
+    "approximate": true,
+    "source": "followerCount",
+    "date": "2026-11-30T17:10:19Z",
+    "status": "available",
+    "reason": null
+  },
+  "latestEnabledTotal": 24778,
+  "directPopoverVisualRecheck": false,
+  "accountCountPreserved": 8,
+  "allOriginalMeasurementsPreserved": true,
+  "languageAndPreferencesPreserved": true,
+  "dependencyPinChanged": false,
+  "TLSVerificationPreserved": true,
+  "authenticated": false,
+  "engineTestsPassed": 36,
+  "deepStrictSignatureVerified": true
+}

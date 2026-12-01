@@ -1,0 +1,16 @@
+{
+  "testedAt": "2026-11-29T21:28:08.825147+00:00",
+  "isolatedDataDirectory": true,
+  "input": "@OliverJessner",
+  "platform": "github",
+  "generatedURL": "https://github.com/oliverjessner",
+  "lastCount": 76,
+  "accountId": "0c676bdf-4ddd-461c-b849-35ecdf8bb524",
+  "prepopulatedEditName": "oliverjessner",
+  "youTubeChannelIDPickerObserved": true,
+  "removedVisibleCopyObserved": true,
+  "testAppStopped": true,
+  "userAppStillRunning": true,
+  "swiftTestsPassed": 27,
+  "nodeTestsPassed": 33
+}
