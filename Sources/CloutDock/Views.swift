@@ -128,6 +128,30 @@ private struct AudienceOrbit: View {
     }
 }
 
+private struct TotalTrendIndicator: View {
+    let trend: TotalTrend
+
+    private var color: Color {
+        switch trend {
+        case .up: return glassTeal
+        case .down: return .red
+        case .unchanged: return .secondary
+        }
+    }
+
+    var body: some View {
+        Text(trend.symbol)
+            .font(.system(size: 24, weight: .semibold, design: .rounded))
+            .foregroundStyle(color)
+            .frame(width: 26)
+            .fixedSize()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(trend.localizedDescription)
+            .accessibilityHint(trend.help)
+            .help(trend.localizedDescription + "\n" + trend.help)
+    }
+}
+
 @MainActor
 struct DashboardView: View {
     @EnvironmentObject private var store: AppStore
@@ -216,12 +240,17 @@ struct DashboardView: View {
                 }
             }
             HStack(spacing: 14) {
-                Text(store.totalText)
-                    .font(.system(size: 64, weight: .medium, design: .rounded))
-                    .monospacedDigit().minimumScaleFactor(0.42).lineLimit(1)
-                    .accessibilityLabel(store.total == nil ? L10n.text("Noch keine Followerzahlen verfügbar") : L10n.text("Insgesamt %1$@ Follower und Abonnenten", store.totalText))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(store.totalText)
+                        .font(.system(size: 64, weight: .medium, design: .rounded))
+                        .monospacedDigit().minimumScaleFactor(0.42).lineLimit(1)
+                        .accessibilityLabel(store.total == nil ? L10n.text("Noch keine Followerzahlen verfügbar") : L10n.text("Insgesamt %1$@ Follower und Abonnenten", store.totalText))
+                        .textSelection(.enabled)
+                    if !store.isRefreshing, let trend = store.totalTrend {
+                        TotalTrendIndicator(trend: trend)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 AudienceOrbit()
             }
         }

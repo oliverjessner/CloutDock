@@ -13,6 +13,7 @@ Click the number in the menu bar, choose Settings and enter your username or cha
 - Follow accounts on Instagram, TikTok, LinkedIn, YouTube, X, Threads, Twitch, GitHub and Telegram.
 - Keep multiple accounts for the same platform, with your own labels.
 - Keep the total visible in the menu bar, with a compact indicator for incomplete or stale data and precision details in its tooltip.
+- See ↑, ↓ or – beside the total and in the menu bar, compared with the immediately previous completed refresh.
 - Refresh every 30 minutes, hourly, every six hours or daily.
 - Add static entries with a name and a fixed count, included in the total without a network request.
 - Store accounts, settings, measurements and every completed fetch locally in SQLite.
@@ -37,6 +38,8 @@ There is no published download release yet. Source builds and local signing are 
 YouTube and Telegram report subscribers; the other supported platforms report followers. The total counts subscriptions across accounts, rather than distinct people or reach. Unknown values stay unknown, and a reported zero stays zero.
 
 A failed refresh retains the last successful count and its original timestamp. Rounded values and unknown precision are marked; changes appear only when two exact, comparable measurements exist.
+
+The total's arrow compares reported totals across the same active accounts and fixed values. It appears after two comparable refreshes, stays hidden during a refresh and disappears when data is missing or stale. Changing the active accounts or a fixed value starts a new comparison baseline. Rounded counts keep their precision markings; the arrow describes a change in reported numbers.
 
 In Settings → Add, choose Static to enter a name and a whole-number count. You can edit or pause it like an account. Its value stays fixed until you change it.
 

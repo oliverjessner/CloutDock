@@ -49,7 +49,7 @@ final class StatePersistenceTests: XCTestCase {
     func testUnsupportedVersionIsPreserved() throws {
         let storage = StatePersistence(directory: directory)
         try storage.save(SavedState())
-        _ = try sql("PRAGMA user_version=2")
+        _ = try sql("PRAGMA user_version=99")
         let original = try Data(contentsOf: storage.databaseURL)
         XCTAssertThrowsError(try storage.load())
         XCTAssertThrowsError(try storage.save(SavedState()))
@@ -153,7 +153,7 @@ final class StatePersistenceTests: XCTestCase {
         try storage.save(saved)
         XCTAssertEqual(try storage.loadAttempts(accountID: account.id), [observation])
         XCTAssertEqual(try sql("SELECT unused_previous_field FROM settings"), [["1"]])
-        XCTAssertEqual(try sql("PRAGMA user_version"), [["1"]])
+        XCTAssertEqual(try sql("PRAGMA user_version"), [["2"]])
     }
 
     func testOtherApplicationDatabaseIsPreserved() throws {
@@ -262,6 +262,138 @@ final class StatePersistenceTests: XCTestCase {
         XCTAssertThrowsError(try StatePersistence.validate(SavedState(accounts: [second])))
         second.useSession = false; second.samples[0].approximate = nil
         XCTAssertThrowsError(try StatePersistence.validate(SavedState(accounts: [second])))
+    }
+
+    func testVersionOneUpgradePreservesAllRowsWithoutInventingRefreshTotals() throws {
+        let storage = StatePersistence(directory: directory)
+        let date = Date()
+        var account = makeAccount("upgrade")
+        account.samples = [sample(5, at: date), sample(7, at: date.addingTimeInterval(1))]
+        account.lastAttemptAt = date.addingTimeInterval(2)
+        account.lastAttemptProducedCount = false
+        account.lastStatus = .extractionError; account.lastReason = "engine_error"
+        let saved = SavedState(accounts: [account], refreshInterval: 3_600, showDockBadge: false,
+                               lastRefreshFinishedAt: date.addingTimeInterval(2), language: .spanish)
+        let first = attempt(account, at: date, count: 5)
+        let failed = attempt(account, at: date.addingTimeInterval(2), count: nil, status: .extractionError)
+        try storage.save(saved, attempt: first)
+        try storage.save(saved, attempt: failed)
+        _ = try sql("DROP TABLE refresh_totals; PRAGMA user_version=1")
+        let settings = try sql("SELECT * FROM settings")
+        let accounts = try sql("SELECT * FROM accounts ORDER BY sort_order")
+        let samples = try sql("SELECT * FROM samples ORDER BY id")
+        let attempts = try sql("SELECT * FROM fetch_attempts ORDER BY rowid")
+        let restored = try storage.load()
+        XCTAssertEqual(restored.accounts, saved.accounts)
+        XCTAssertEqual(restored.refreshInterval, saved.refreshInterval)
+        XCTAssertEqual(restored.showDockBadge, saved.showDockBadge)
+        XCTAssertEqual(restored.lastRefreshFinishedAt, saved.lastRefreshFinishedAt)
+        XCTAssertEqual(restored.language, saved.language)
+        XCTAssertEqual(try storage.loadAttempts(accountID: account.id), [first, failed])
+        XCTAssertEqual(try storage.loadRefreshTotals(), [])
+        XCTAssertEqual(try sql("PRAGMA user_version"), [["2"]])
+        XCTAssertEqual(try sql("SELECT * FROM settings"), settings)
+        XCTAssertEqual(try sql("SELECT * FROM accounts ORDER BY sort_order"), accounts)
+        XCTAssertEqual(try sql("SELECT * FROM samples ORDER BY id"), samples)
+        XCTAssertEqual(try sql("SELECT * FROM fetch_attempts ORDER BY rowid"), attempts)
+        XCTAssertEqual(try storage.loadRefreshTotals(), [])
+    }
+
+    func testFailedVersionOneUpgradeRollsBackWithoutChangingExistingRows() throws {
+        let storage = StatePersistence(directory: directory)
+        var account = makeAccount("blocked-upgrade")
+        account.samples = [sample(12, at: Date())]
+        try storage.save(SavedState(accounts: [account]))
+        _ = try sql("DROP TABLE refresh_totals; CREATE TABLE refresh_totals(incompatible TEXT); PRAGMA user_version=1")
+        let accounts = try sql("SELECT * FROM accounts")
+        let samples = try sql("SELECT * FROM samples")
+        XCTAssertThrowsError(try storage.load())
+        XCTAssertEqual(try sql("PRAGMA user_version"), [["1"]])
+        XCTAssertEqual(try sql("SELECT * FROM accounts"), accounts)
+        XCTAssertEqual(try sql("SELECT * FROM samples"), samples)
+        XCTAssertEqual(try sql("SELECT name FROM pragma_table_info('refresh_totals')"), [["incompatible"]])
+    }
+
+    func testRefreshTotalsKeepLatestTwoCommittedAndIdempotentRetries() throws {
+        let storage = StatePersistence(directory: directory)
+        let saved = SavedState(), date = Date()
+        let first = RefreshTotal(completedAt: date, cohortKey: "same-cohort", count: 100)
+        let second = RefreshTotal(completedAt: date, cohortKey: "same-cohort", count: 100)
+        try storage.save(saved, refreshTotal: first)
+        try storage.save(saved, refreshTotal: second)
+        try storage.save(saved, refreshTotal: second)
+        XCTAssertEqual(try storage.loadRefreshTotals(), [first, second])
+        let old = RefreshTotal(completedAt: date.addingTimeInterval(-1), cohortKey: "earlier-cohort", count: 90)
+        try storage.save(saved, refreshTotal: old)
+        XCTAssertEqual(try storage.loadRefreshTotals(), [second, old])
+        let third = RefreshTotal(completedAt: date, cohortKey: "same-cohort", count: 101)
+        try storage.save(saved, refreshTotal: third)
+        XCTAssertEqual(try storage.loadRefreshTotals(), [old, third])
+    }
+
+    func testClockMovingBackwardKeepsMostRecentlyCommittedRefreshAfterReopen() throws {
+        let storage = StatePersistence(directory: directory)
+        let saved = SavedState(), date = Date()
+        let first = RefreshTotal(completedAt: date, cohortKey: "same-cohort", count: 100)
+        let second = RefreshTotal(completedAt: date.addingTimeInterval(60), cohortKey: "same-cohort", count: 105)
+        let backdated = RefreshTotal(completedAt: date.addingTimeInterval(-60), cohortKey: "same-cohort", count: 110)
+        try storage.save(saved, refreshTotal: first)
+        try storage.save(saved, refreshTotal: second)
+        try storage.save(saved, refreshTotal: backdated)
+        XCTAssertEqual(try storage.loadRefreshTotals(), [second, backdated])
+        XCTAssertEqual(try StatePersistence(directory: directory).loadRefreshTotals(), [second, backdated])
+        try storage.save(saved, refreshTotal: backdated)
+        XCTAssertEqual(try storage.loadRefreshTotals(), [second, backdated])
+    }
+
+    func testFailedRefreshRemainsImmediatePreviousBaselineAfterRecovery() throws {
+        let storage = StatePersistence(directory: directory)
+        let saved = SavedState(), date = Date()
+        let first = RefreshTotal(completedAt: date, cohortKey: "same-cohort", count: 100)
+        let failed = RefreshTotal(completedAt: date.addingTimeInterval(1), cohortKey: "same-cohort", count: nil)
+        let recovery = RefreshTotal(completedAt: date.addingTimeInterval(2), cohortKey: "same-cohort", count: 105)
+        try storage.save(saved, refreshTotal: first)
+        try storage.save(saved, refreshTotal: failed)
+        XCTAssertEqual(try storage.loadRefreshTotals(), [first, failed])
+        try storage.save(saved, refreshTotal: recovery)
+        XCTAssertEqual(try storage.loadRefreshTotals(), [failed, recovery])
+        XCTAssertEqual(try sql("SELECT count IS NULL FROM refresh_totals ORDER BY rowid"), [["1"], ["0"]])
+    }
+
+    func testRefreshTotalFailureRollsBackSnapshotAttemptAndSamples() throws {
+        let storage = StatePersistence(directory: directory)
+        let date = Date()
+        var account = makeAccount("total-rollback")
+        account.samples = [sample(10, at: date)]
+        let original = SavedState(accounts: [account], refreshInterval: 3_600)
+        let firstAttempt = attempt(account, at: date, count: 10)
+        let firstTotal = RefreshTotal(completedAt: date, cohortKey: account.id, count: 10)
+        try storage.save(original, attempt: firstAttempt, refreshTotal: firstTotal)
+        _ = try sql("CREATE TRIGGER fail_refresh BEFORE INSERT ON refresh_totals BEGIN SELECT RAISE(ABORT, 'controlled write failure'); END")
+        account.samples.append(sample(11, at: date.addingTimeInterval(1)))
+        account.label = "Must roll back"
+        let next = SavedState(accounts: [account], refreshInterval: 1_800)
+        let nextAttempt = attempt(account, at: date.addingTimeInterval(1), count: 11)
+        let nextTotal = RefreshTotal(completedAt: date.addingTimeInterval(1), cohortKey: account.id, count: 11)
+        XCTAssertThrowsError(try storage.save(next, attempt: nextAttempt, refreshTotal: nextTotal))
+        XCTAssertEqual(try storage.load().accounts, original.accounts)
+        XCTAssertEqual(try storage.load().refreshInterval, original.refreshInterval)
+        XCTAssertEqual(try storage.loadAttempts(accountID: account.id), [firstAttempt])
+        XCTAssertEqual(try storage.loadRefreshTotals(), [firstTotal])
+    }
+
+    func testRefreshTotalsAllowExactZeroAndAggregateAboveOneAccountMaximum() throws {
+        let storage = StatePersistence(directory: directory)
+        let date = Date()
+        let zero = RefreshTotal(completedAt: date, cohortKey: "cohort", count: 0)
+        let large = RefreshTotal(completedAt: date.addingTimeInterval(1), cohortKey: "cohort", count: 180_143_985_094_819_820)
+        try storage.save(SavedState(), refreshTotal: zero)
+        try storage.save(SavedState(), refreshTotal: large)
+        XCTAssertEqual(try storage.loadRefreshTotals(), [zero, large])
+        let invalid = RefreshTotal(completedAt: date.addingTimeInterval(2), cohortKey: "cohort", count: -1)
+        XCTAssertThrowsError(try storage.save(SavedState(refreshInterval: 1_800), refreshTotal: invalid))
+        XCTAssertEqual(try storage.load().refreshInterval, 21_600)
+        XCTAssertEqual(try storage.loadRefreshTotals(), [zero, large])
     }
 
     private func makeAccount(_ name: String) -> SocialAccount {

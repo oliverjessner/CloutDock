@@ -238,4 +238,51 @@ final class AppStorePersistenceTests: XCTestCase {
         XCTAssertEqual(try storage.load().lastRefreshFinishedAt, previousFinishedAt)
         XCTAssertTrue(try storage.loadAttempts(accountID: original.id).isEmpty)
     }
+
+    @MainActor
+    func testTotalTrendUsesCompletedDurableRefreshesAndDoesNotSkipFailedPreviousFetch() async throws {
+        let directory = try temporaryDirectory()
+        let script = directory.appendingPathComponent("trend-fixture.cjs")
+        try #"""
+        const fs = require('node:fs');
+        require('node:readline').createInterface({input:process.stdin}).once('line', line => {
+          const {account} = JSON.parse(line);
+          const input = fs.readFileSync(__dirname+'/count','utf8').trim();
+          const count = input === 'missing' ? null : Number(input);
+          process.stdout.write(JSON.stringify({type:'result',accountId:account.id,count,metric:'followers',
+            approximate:count === null ? null : false,status:count === null ? 'extraction_error' : 'available',
+            reason:count === null ? 'network_or_parser_error' : null,source:'fixture',fetchedAt:new Date().toISOString()})+'\n',
+            () => process.exit(0));
+        });
+        """#.write(to: script, atomically: true, encoding: .utf8)
+        overrideEnvironment(["CLOUTDOCK_NODE_PATH": try nodeExecutable(), "CLOUTDOCK_ENGINE_PATH": script.path])
+        let storage = StatePersistence(directory: directory)
+        let account = SocialAccount(platform: .github, url: "https://github.com/example")
+        try storage.save(SavedState(accounts: [account], refreshInterval: 1800))
+        let store = AppStore(supportDirectory: directory)
+        defer { store.shutdown() }
+
+        let observations: [(String, TotalTrend?)] = [
+            ("10", nil), ("12", .up), ("8", .down), ("8", .unchanged),
+            ("missing", nil), ("9", nil), ("10", .up)
+        ]
+        for (value, expected) in observations {
+            try value.write(to: directory.appendingPathComponent("count"), atomically: true, encoding: .utf8)
+            store.requestRefresh()
+            XCTAssertNil(store.totalTrend, "Do not compare partial totals during a refresh")
+            try await waitFor { !store.isRefreshing }
+            XCTAssertNil(store.storageIssue)
+            XCTAssertEqual(store.totalTrend, expected, value)
+            XCTAssertEqual(try storage.loadRefreshTotals(), store.refreshTotals)
+            let restored = AppStore(supportDirectory: directory)
+            XCTAssertEqual(restored.totalTrend, expected, "The comparison must survive a restart")
+            if value == "missing" {
+                XCTAssertEqual(store.total, 8, "Failure retains the previous successful value")
+                XCTAssertNil(store.refreshTotals.last?.count)
+            }
+        }
+        XCTAssertEqual(try storage.loadAttempts(accountID: account.id).count, observations.count)
+        XCTAssertEqual(try storage.loadRefreshTotals().map(\.count), [9, 10])
+        XCTAssertTrue(store.menuBarTitle.hasSuffix(" ↑"))
+    }
 }

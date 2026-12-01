@@ -12,6 +12,7 @@ final class AppStore: ObservableObject {
     @Published private(set) var isRemovingSession = false
     @Published private(set) var lastRefreshFinishedAt: Date?
     @Published private(set) var nextRefreshAt: Date?
+    @Published private(set) var refreshTotals: [RefreshTotal] = []
     @Published private(set) var loginFlow: LoginFlow?
     @Published private(set) var storageIssue: String?
     @Published var showingSettings = false
@@ -66,16 +67,26 @@ final class AppStore: ObservableObject {
         guard let total else { return "—" }
         return (totalHasUncertainPrecision ? "≈ " : "") + DisplayFormat.count(total)
     }
+    var totalTrend: TotalTrend? {
+        guard !persistenceBlocked, storageIssue == nil else { return nil }
+        return TotalTrend.evaluate(totals: refreshTotals, accounts: accounts,
+                                   interval: refreshInterval, isRefreshing: isRefreshing)
+    }
 
     private var menuBarSummary: MenuBarSummary {
         MenuBarSummary(accounts: accounts, refreshInterval: refreshInterval)
     }
-    var menuBarTitle: String { persistenceBlocked ? "—" : menuBarSummary.title }
+    var menuBarTitle: String {
+        guard !persistenceBlocked else { return "—" }
+        return menuBarSummary.title + (totalTrend.map { " " + $0.symbol } ?? "")
+    }
     var menuBarAccessibilityLabel: String {
-        persistenceBlocked ? L10n.text("CloutDock: gespeicherte Daten nicht lesbar") : menuBarSummary.accessibilityLabel
+        persistenceBlocked ? L10n.text("CloutDock: gespeicherte Daten nicht lesbar") :
+            menuBarSummary.accessibilityLabel + (totalTrend.map { ", " + $0.localizedDescription } ?? "")
     }
     var menuBarToolTip: String {
-        persistenceBlocked ? L10n.text("CloutDock · Gespeicherte Daten nicht lesbar\nKlicken für die Übersicht") : menuBarSummary.toolTip
+        persistenceBlocked ? L10n.text("CloutDock · Gespeicherte Daten nicht lesbar\nKlicken für die Übersicht") :
+            menuBarSummary.toolTip + (totalTrend.map { "\n" + $0.localizedDescription + "\n" + $0.help } ?? "")
     }
 
     func start() {
@@ -214,14 +225,27 @@ final class AppStore: ObservableObject {
         refreshTask = Task { [weak self] in
             guard let self else { return }
             var failedToSave = false
+            var completedAccounts = 0
+            var completeValues = self.enabledAccounts.allSatisfy { !$0.isStatic || $0.latest != nil }
+            var reportedTotal = self.enabledAccounts.filter(\.isStatic).reduce(0) { $0 + ($1.latest?.count ?? 0) }
+            let cohortKey = TotalTrend.cohortKey(accounts: self.accounts)
             defer {
                 self.isRefreshing = false
                 self.refreshingAccountID = nil
                 self.refreshTask = nil
-                if !failedToSave {
-                    self.lastRefreshFinishedAt = Date()
-                    self.nextRefreshAt = Date().addingTimeInterval(self.refreshInterval)
-                    self.persist()
+                if !failedToSave, !Task.isCancelled, !self.shuttingDown, completedAccounts == selected.count {
+                    let oldFinished = self.lastRefreshFinishedAt, oldNext = self.nextRefreshAt
+                    let finished = Date()
+                    let snapshot = RefreshTotal(completedAt: finished, cohortKey: cohortKey,
+                                                count: completeValues ? reportedTotal : nil)
+                    self.lastRefreshFinishedAt = finished
+                    self.nextRefreshAt = finished.addingTimeInterval(self.refreshInterval)
+                    if self.persist(refreshTotal: snapshot) {
+                        self.refreshTotals = Array((self.refreshTotals + [snapshot]).suffix(2))
+                    } else {
+                        self.lastRefreshFinishedAt = oldFinished
+                        self.nextRefreshAt = oldNext
+                    }
                 }
             }
             for account in selected {
@@ -252,6 +276,9 @@ final class AppStore: ObservableObject {
                     failedToSave = true
                     break
                 }
+                completedAccounts += 1
+                if let count = result.count { reportedTotal += count }
+                else { completeValues = false }
             }
         }
     }
@@ -337,6 +364,7 @@ final class AppStore: ObservableObject {
             legacyShowDockBadge = saved.showDockBadge
             lastRefreshFinishedAt = saved.lastRefreshFinishedAt
             nextRefreshAt = saved.lastRefreshFinishedAt?.addingTimeInterval(refreshInterval)
+            refreshTotals = try persistence.loadRefreshTotals()
         } catch {
             persistenceBlocked = true
             storageIssue = L10n.text("Die gespeicherten Daten konnten nicht geöffnet werden. Vorhandene Dateien bleiben unverändert. Bitte den Datenordner prüfen und die App neu starten.")
@@ -344,13 +372,13 @@ final class AppStore: ObservableObject {
     }
 
     @discardableResult
-    private func persist(attempt: FetchAttempt? = nil) -> Bool {
+    private func persist(attempt: FetchAttempt? = nil, refreshTotal: RefreshTotal? = nil) -> Bool {
         guard !persistenceBlocked else { return false }
         do {
             let saved = SavedState(accounts: accounts, refreshInterval: refreshInterval,
                                    showDockBadge: legacyShowDockBadge, lastRefreshFinishedAt: lastRefreshFinishedAt,
                                    language: language)
-            try persistence.save(saved, attempt: attempt)
+            try persistence.save(saved, attempt: attempt, refreshTotal: refreshTotal)
             storageIssue = nil
             return true
         } catch {

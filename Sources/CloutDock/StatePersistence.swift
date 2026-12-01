@@ -7,7 +7,7 @@ import Foundation
 struct StatePersistence {
     static let intervals: [TimeInterval] = [1_800, 3_600, 21_600, 86_400]
     private static let applicationID = 0x434C4454 // CLDT
-    private static let databaseVersion = 1
+    private static let databaseVersion = 2
     let directory: URL
     var databaseURL: URL { directory.appendingPathComponent("cloutdock.sqlite") }
 
@@ -27,9 +27,10 @@ struct StatePersistence {
         }
     }
 
-    func save(_ saved: SavedState, attempt: FetchAttempt? = nil) throws {
+    func save(_ saved: SavedState, attempt: FetchAttempt? = nil, refreshTotal: RefreshTotal? = nil) throws {
         try Self.validate(saved)
         if let attempt { try Self.validate(attempt, accounts: saved.accounts) }
+        if let refreshTotal { try Self.validate(refreshTotal) }
         try ensureDatabase()
         let database = try openValidatedDatabase()
         try database.transaction {
@@ -37,6 +38,7 @@ struct StatePersistence {
             try Self.validate(previous)
             try writeSnapshot(saved, previous: previous, database: database)
             if let attempt { try insertAttempt(attempt, database: database) }
+            if let refreshTotal { try insertRefreshTotal(refreshTotal, database: database) }
         }
     }
 
@@ -50,6 +52,14 @@ struct StatePersistence {
             let attempts = try readAttempts(accountID: accountID, database: database)
             for attempt in attempts { try Self.validate(attempt, accounts: saved.accounts) }
             return attempts
+        }
+    }
+
+    func loadRefreshTotals() throws -> [RefreshTotal] {
+        try ensureDatabase()
+        let database = try openValidatedDatabase()
+        return try database.transaction(immediate: false) {
+            try readRefreshTotals(database)
         }
     }
 
@@ -90,6 +100,14 @@ struct StatePersistence {
               attempt.count == nil || attempt.measuredAt != nil else { throw invalidState() }
     }
 
+    private static func validate(_ total: RefreshTotal) throws {
+        guard UUID(uuidString: total.id) != nil, finite(total.completedAt),
+              !total.cohortKey.isEmpty, total.cohortKey.utf8.count <= 16_384,
+              total.count.map({ $0 >= 0 && $0 <= 180_143_985_094_819_820 }) ?? true else {
+            throw invalidState()
+        }
+    }
+
     private static func finite(_ date: Date?) -> Bool { date?.timeIntervalSince1970.isFinite != false }
     private static func invalidState() -> AppFailure {
         .message(L10n.text("Die gespeicherte Version oder ihre Einstellungen sind ungültig."))
@@ -126,9 +144,23 @@ struct StatePersistence {
     private func openValidatedDatabase() throws -> SQLiteDatabase {
         let database = try SQLiteDatabase(url: databaseURL)
         guard try database.scalarInt("PRAGMA application_id") == Int64(Self.applicationID),
-              try database.scalarInt("PRAGMA user_version") == Int64(Self.databaseVersion),
               try database.rows("PRAGMA quick_check(1)") == [[.text("ok")]],
               try database.rows("PRAGMA foreign_key_check").isEmpty else { throw Self.invalidState() }
+        let version = try database.scalarInt("PRAGMA user_version")
+        guard version == 1 || version == Int64(Self.databaseVersion) else { throw Self.invalidState() }
+        if version == 1 {
+            // Validate the existing app state before making the additive schema
+            // upgrade. No per-account attempt identifies an earlier whole batch.
+            try Self.validate(readState(database))
+            try database.transaction {
+                let currentVersion = try database.scalarInt("PRAGMA user_version")
+                if currentVersion == 1 {
+                    try database.execute(Self.refreshTotalsSchema)
+                    try database.execute("PRAGMA user_version = 2")
+                } else if currentVersion != Int64(Self.databaseVersion) { throw Self.invalidState() }
+            }
+        }
+        _ = try readRefreshTotals(database)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: databaseURL.path)
         return database
     }
@@ -272,9 +304,41 @@ struct StatePersistence {
             source: try row[9].optionalText(), measuredAt: try row[10].optionalDate())
     }
 
+    private static let refreshTotalColumns = "SELECT id, completed_at, cohort_key, count FROM refresh_totals"
+    private func decodeRefreshTotal(_ row: [SQLiteValue]) throws -> RefreshTotal {
+        let total = RefreshTotal(id: try row[0].text(), completedAt: try row[1].date(),
+                                 cohortKey: try row[2].text(), count: try row[3].optionalInt())
+        try Self.validate(total)
+        return total
+    }
+    private func readRefreshTotals(_ database: SQLiteDatabase) throws -> [RefreshTotal] {
+        let totals = try database.rows(Self.refreshTotalColumns + " ORDER BY rowid").map(decodeRefreshTotal)
+        guard totals.count <= 2 else { throw Self.invalidState() }
+        return totals
+    }
+    private func insertRefreshTotal(_ total: RefreshTotal, database: SQLiteDatabase) throws {
+        let existing = try database.rows(Self.refreshTotalColumns + " WHERE id = ?", [.text(total.id)])
+        if let row = existing.first {
+            guard try decodeRefreshTotal(row) == total else { throw Self.invalidState() }
+            return
+        }
+        try database.execute("INSERT INTO refresh_totals(id, completed_at, cohort_key, count) VALUES(?, ?, ?, ?)",
+            [.text(total.id), .date(total.completedAt), .text(total.cohortKey), total.count.map { .integer(Int64($0)) } ?? .null])
+        // A failed refresh is a real baseline with NULL count, never a repeated
+        // last-known total. Commit order remains reliable after clock changes.
+        try database.execute("DELETE FROM refresh_totals WHERE rowid NOT IN (SELECT rowid FROM refresh_totals ORDER BY rowid DESC LIMIT 2)")
+    }
+
+    private static let refreshTotalsSchema = """
+        CREATE TABLE refresh_totals(
+            id TEXT PRIMARY KEY NOT NULL, completed_at REAL NOT NULL, cohort_key TEXT NOT NULL,
+            count INTEGER CHECK(count IS NULL OR count BETWEEN 0 AND 180143985094819820)
+        ) STRICT;
+        """
+
     private static let schema = """
         PRAGMA application_id = 1129071700;
-        PRAGMA user_version = 1;
+        PRAGMA user_version = 2;
         CREATE TABLE settings(
             singleton INTEGER PRIMARY KEY CHECK(singleton=1), state_version INTEGER NOT NULL CHECK(state_version=1),
             refresh_interval REAL NOT NULL CHECK(refresh_interval IN (1800,3600,21600,86400)),
@@ -307,6 +371,7 @@ struct StatePersistence {
             reason TEXT, source TEXT, measured_at REAL, CHECK(count IS NULL OR measured_at IS NOT NULL)
         ) STRICT;
         CREATE INDEX attempts_account_time ON fetch_attempts(account_id,attempted_at);
+        \(refreshTotalsSchema)
         """
 }
 

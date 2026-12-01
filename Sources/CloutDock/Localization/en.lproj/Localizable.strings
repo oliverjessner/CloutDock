@@ -227,3 +227,9 @@
 "Feste Werte bleiben lokal gespeichert." = "Fixed values stay saved on your Mac.";
 "Der statische Eintrag und seine gespeicherten Werte werden von diesem Mac entfernt." = "The static entry and its saved values will be removed from this Mac.";
 "Bitte einen Namen eingeben." = "Enter a name.";
+
+// Reported total comparison
+"Gemeldete Gesamtsumme gestiegen" = "Reported total increased";
+"Gemeldete Gesamtsumme gesunken" = "Reported total decreased";
+"Gemeldete Gesamtsumme unverändert" = "Reported total unchanged";
+"Vergleich der gemeldeten Gesamtsumme mit dem unmittelbar vorherigen abgeschlossenen Abruf. Gerundete oder ungenaue Plattformwerte bleiben als solche gekennzeichnet." = "Comparison of the reported total with the immediately preceding completed refresh. Rounded or imprecise platform values remain marked as such.";

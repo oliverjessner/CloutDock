@@ -17,7 +17,7 @@ the previously committed state.
 
 ## Included text
 
-The three local catalogs contain 225 entries each: overview, settings, account
+The three local catalogs contain 229 entries each: overview, settings, account
 editor, login flow, confirmations, accessibility labels, tooltips, validation,
 native menus, status descriptions and native engine errors. Brand and profile
 names stay unchanged. Numbers, absolute dates and relative times follow the

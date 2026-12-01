@@ -227,3 +227,9 @@
 "Feste Werte bleiben lokal gespeichert." = "Feste Werte bleiben lokal gespeichert.";
 "Der statische Eintrag und seine gespeicherten Werte werden von diesem Mac entfernt." = "Der statische Eintrag und seine gespeicherten Werte werden von diesem Mac entfernt.";
 "Bitte einen Namen eingeben." = "Bitte einen Namen eingeben.";
+
+// Reported total comparison
+"Gemeldete Gesamtsumme gestiegen" = "Gemeldete Gesamtsumme gestiegen";
+"Gemeldete Gesamtsumme gesunken" = "Gemeldete Gesamtsumme gesunken";
+"Gemeldete Gesamtsumme unverändert" = "Gemeldete Gesamtsumme unverändert";
+"Vergleich der gemeldeten Gesamtsumme mit dem unmittelbar vorherigen abgeschlossenen Abruf. Gerundete oder ungenaue Plattformwerte bleiben als solche gekennzeichnet." = "Vergleich der gemeldeten Gesamtsumme mit dem unmittelbar vorherigen abgeschlossenen Abruf. Gerundete oder ungenaue Plattformwerte bleiben als solche gekennzeichnet.";
