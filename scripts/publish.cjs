@@ -123,8 +123,16 @@ async function verifyRemoteAsset(plan, release, expected, run = commandRunner) {
   const assets = (release.assets || []).filter(item => item.name === expected.name);
   if (assets.length !== 1) throw new Error(`Expected one uploaded asset named ${expected.name}.`);
   const asset = assets[0];
-  const expectedURL = `https://github.com/${repository}/releases/download/${plan.tag}/${expected.name}`;
-  if (asset.state !== 'uploaded' || asset.size !== expected.size || asset.browser_download_url !== expectedURL) throw new Error(`Uploaded asset metadata does not match: ${expected.name}`);
+  const downloadPrefix = `https://github.com/${repository}/releases/download/`;
+  const expectedURL = `${downloadPrefix}${plan.tag}/${expected.name}`;
+  // GitHub uses an untagged placeholder in draft asset URLs even when the
+  // release already names an existing tag. Published assets must use that tag.
+  const draftPath = typeof asset.browser_download_url === 'string' && asset.browser_download_url.startsWith(downloadPrefix)
+    ? asset.browser_download_url.slice(downloadPrefix.length).split('/') : [];
+  const draftURL = release.draft === true && draftPath.length === 2
+    && /^untagged-[a-f0-9]+$/.test(draftPath[0]) && draftPath[1] === expected.name;
+  const validURL = asset.browser_download_url === expectedURL || draftURL;
+  if (asset.state !== 'uploaded' || asset.size !== expected.size || !validURL) throw new Error(`Uploaded asset metadata does not match: ${expected.name}`);
   if (asset.digest) {
     if (asset.digest !== `sha256:${expected.sha256}`) throw new Error(`Uploaded asset checksum does not match: ${expected.name}`);
     return;

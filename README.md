@@ -59,36 +59,6 @@ Passwords are entered in the separate browser. Saved sessions stay on your Mac w
 
 See the [changelog](docs/changelog.md) for release notes and changes.
 
-## Publishing
-
-Run on Apple Silicon with macOS 14+, Node.js 26+, Xcode with XCTest, Homebrew and an authenticated GitHub CLI. Both this checkout and `../homebrew-tap` must be on `main`; the tap must have no unrelated changes. Set the version in `package.json` and the first heading of `docs/changelog.md` to the same `X.Y.Z` value. The app bundle receives that version during the build.
-
-```sh
-npm run publish -- --dry-run
-npm run publish
-```
-
-The publisher commits pending changes, runs the Node and Swift tests, creates the ARM64 DMG, pushes the tested commit and version tag, and uploads the DMG, `SHA256SUMS` and release manifest to a GitHub draft. After verifying the uploaded bytes it publishes the release, updates and pushes `Casks/cloutdock.rb` and the README in the tap, then cleans disposable build output. `HOMEBREW_TAP_DIR` can override the neighboring tap path. Builds and downloads never include account databases or browser sessions.
-
-Assets are kept in `dist/releases/vX.Y.Z/`. A failed publish keeps its artifacts. To finish the same clean, tagged commit, use `npm run publish -- --resume`; if only the Homebrew step failed, use `npm run publish:brew`. Existing published assets are never replaced.
-
-If the draft and tagged DMG already exist but you have since edited the checkout, finish uploading the original artifacts with:
-
-```sh
-npm run publish -- --resume --resume-artifacts
-```
-
-This verifies the preserved DMG, checksums and manifest against the existing tag before uploading. It does not rebuild, commit changes, push source or move the tag. Local artifacts remain available and cleanup is skipped.
-
-```sh
-npm run cleanup                # Preview
-npm run cleanup -- --apply     # Remove recognized disposable output
-```
-
-Cleanup preserves the current app, current release, user data and unverified files. It retains active previous app bundles and only removes older DMGs whose SHA-256 matches their published GitHub asset. Publish and cleanup share a lock. The current build is locally ad hoc signed; the workflow does not provide Developer ID signing or Apple notarization.
-
 ## License
 
-Application code: [MIT License](LICENSE), copyright © 2026 Oliver Jessner.
-Third-party platform artwork retains its original rights;
-see the [brand sources and attribution](Sources/CloutDock/BrandAssets/README.md).
+MIT

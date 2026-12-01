@@ -7,11 +7,13 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const {publishRelease} = require('../publish.cjs');
+const {publishRelease, verifyRemoteAsset} = require('../publish.cjs');
 
 const INITIAL_HEAD = 'a'.repeat(40), COMMITTED_HEAD = 'b'.repeat(40), OTHER_HEAD = 'c'.repeat(40);
 const VERSION = '1.2.3', TAG = `v${VERSION}`, ASSET = `CloutDock-${VERSION}-arm64.dmg`;
 const REPO = 'oliverjessner/CloutDock';
+const DRAFT_TAG = 'untagged-87cf6f6b0a0b77a68754';
+const assetURL = (name, draft = false) => `https://github.com/${REPO}/releases/download/${draft ? DRAFT_TAG : TAG}/${name}`;
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const okay = stdout => ({status: 0, stdout: stdout || '', stderr: ''});
 const failed = stderr => ({status: 1, stdout: '', stderr});
@@ -27,9 +29,9 @@ function artifacts(root, head = INITIAL_HEAD) {
   return directory;
 }
 
-function assetRecord(name, bytes, missingDigest = false) {
+function assetRecord(name, bytes, missingDigest = false, draft = false) {
   return {name, state: 'uploaded', size: bytes.length,
-    browser_download_url: `https://github.com/${REPO}/releases/download/${TAG}/${name}`,
+    browser_download_url: assetURL(name, draft),
     ...(missingDigest ? {} : {digest: `sha256:${hash(bytes)}`})};
 }
 
@@ -49,7 +51,7 @@ async function fixture(t, settings = {}) {
     for (const name of [ASSET, 'SHA256SUMS', 'manifest.json']) {
       const bytes = fs.readFileSync(path.join(releaseDirectory, name));
       state.remoteBytes.set(name, bytes);
-      state.release.assets.push(assetRecord(name, bytes, state.missingDigest));
+      state.release.assets.push(assetRecord(name, bytes, state.missingDigest, draft));
     }
   };
   if (settings.existingRelease) setRemote(settings.existingRelease === 'draft');
@@ -117,7 +119,7 @@ async function fixture(t, settings = {}) {
         assert.equal(args.includes('--clobber'), false, 'release assets must never be overwritten');
         const name = path.basename(args[3]), bytes = fs.readFileSync(args[3]);
         state.remoteBytes.set(name, bytes);
-        const record = assetRecord(name, bytes, state.missingDigest);
+        const record = assetRecord(name, bytes, state.missingDigest, state.release.draft);
         if (state.invalidUploadMetadata) record.size += 1;
         state.release.assets.push(record);
         if (state.changedCheckoutAfterUpload) state.trackedDiff = 'source changed after an upload';
@@ -125,8 +127,10 @@ async function fixture(t, settings = {}) {
       }
       if (args[0] === 'release' && args[1] === 'edit') {
         assert.equal(state.release.assets.length, 3, 'all assets must be present before publishing the draft');
+        state.assetsBeforePublication = state.release.assets.map(asset => ({...asset}));
         state.release.draft = false;
         state.release.published_at = '2026-12-01T10:00:00Z';
+        for (const asset of state.release.assets) asset.browser_download_url = assetURL(asset.name);
         return okay();
       }
       if (args[0] === 'release' && args[1] === 'download') {
@@ -411,6 +415,8 @@ test('new drafts and each upload refresh use authenticated listings when tag loo
   assert.equal(releaseListCalls(f.state).length, 5, 'initial absence, created draft and three asset refreshes require listings');
   assert.equal(commandCalls(f.state, 'gh', ['release', 'upload']).length, 3);
   assert.equal(commandCalls(f.state, 'gh', ['release', 'edit']).length, 1);
+  assert.ok(f.state.assetsBeforePublication.every(asset => asset.browser_download_url === assetURL(asset.name, true)), 'draft uploads use GitHub temporary untagged URLs');
+  assert.ok(result.release.assets.every(asset => asset.browser_download_url === assetURL(asset.name)), 'published assets use their version-tag URLs');
 });
 
 test('an existing draft on a later page resumes by exact tag while unrelated tags are ignored', async t => {
@@ -547,4 +553,65 @@ test('artifact recovery rechecks source edits before subsequent uploads and neve
   assert.equal(commandCalls(f.state, 'gh', ['release', 'edit']).length, 0);
   assert.equal(f.state.release.draft, true);
   noSourcePreparation(f.state); noCleanup(f.state);
+});
+
+test('artifact recovery reuses an already uploaded DMG with a GitHub temporary draft URL', async t => {
+  const f = await fixture(t, {existingRelease: 'draft', dirty: true});
+  f.state.release.assets = f.state.release.assets.filter(asset => asset.name === ASSET);
+  assert.equal(f.state.release.assets[0].browser_download_url, assetURL(ASSET, true));
+  const result = await f.publish({resume: true, resumeArtifacts: true});
+  const uploads = commandCalls(f.state, 'gh', ['release', 'upload']);
+  assert.equal(result.recoveredArtifacts, true);
+  assert.equal(result.release.draft, false);
+  assert.deepEqual(uploads.map(call => path.basename(call.args[3])), ['SHA256SUMS', 'manifest.json']);
+  assert.equal(new Set(result.release.assets.map(asset => asset.name)).size, 3);
+  assert.ok(result.release.assets.every(asset => asset.browser_download_url === assetURL(asset.name)));
+  noSourcePreparation(f.state); noCleanup(f.state);
+});
+
+test('draft assets accept only exact GitHub repository URLs and still require uploaded size and digest', async t => {
+  const bytes = Buffer.from('draft URL verification fixture');
+  const expected = {name: ASSET, size: bytes.length, sha256: hash(bytes)};
+  const valid = assetRecord(ASSET, bytes, false, true);
+  const plan = {root: '/unused-draft-verification-fixture', tag: TAG};
+  const noDownload = () => assert.fail('an available digest must be checked without downloading');
+  await verifyRemoteAsset(plan, {draft: true, assets: [valid]}, expected, noDownload);
+  await verifyRemoteAsset(plan, {draft: true, assets: [{...valid, browser_download_url: assetURL(ASSET)}]}, expected, noDownload);
+
+  const invalidURLs = [
+    assetURL(ASSET, true).replace('https:', 'http:'),
+    assetURL(ASSET, true).replace('github.com', 'github.com.evil.example'),
+    assetURL(ASSET, true).replace('github.com', 'github.com@evil.example'),
+    assetURL(ASSET, true).replace('github.com', 'github.com:443'),
+    assetURL(ASSET, true).replace(REPO, 'other/CloutDock'),
+    assetURL(ASSET, true).replace(REPO, `${REPO}-other`),
+    assetURL(ASSET, true).replace(DRAFT_TAG, 'untagged-'),
+    assetURL(ASSET, true).replace(DRAFT_TAG, 'untagged-not-a-hex-token'),
+    assetURL(ASSET, true).replace(DRAFT_TAG, 'v9.9.9'),
+    assetURL('different.dmg', true),
+    `${assetURL(ASSET, true)}?download=1`,
+    `${assetURL(ASSET, true)}#fragment`,
+    `${assetURL(ASSET, true)}/`,
+    `${assetURL(ASSET, true)}\n`,
+  ];
+  for (const browser_download_url of invalidURLs) await t.test(browser_download_url, async () => {
+    await assert.rejects(verifyRemoteAsset(plan, {draft: true, assets: [{...valid, browser_download_url}]}, expected, noDownload), /metadata does not match/);
+  });
+  for (const [name, change, error] of [
+    ['wrong state', {state: 'starter'}, /metadata does not match/],
+    ['wrong size', {size: bytes.length + 1}, /metadata does not match/],
+    ['wrong digest', {digest: `sha256:${'0'.repeat(64)}`}, /checksum does not match/],
+  ]) await t.test(name, async () => {
+    await assert.rejects(verifyRemoteAsset(plan, {draft: true, assets: [{...valid, ...change}]}, expected, noDownload), error);
+  });
+});
+
+test('temporary draft asset URLs are rejected once the release is published', async () => {
+  const bytes = Buffer.from('published URL verification fixture');
+  const expected = {name: ASSET, size: bytes.length, sha256: hash(bytes)};
+  const asset = assetRecord(ASSET, bytes, false, true);
+  const noDownload = () => assert.fail('invalid URLs must fail before downloading');
+  for (const draft of [false, 'true', undefined]) {
+    await assert.rejects(verifyRemoteAsset({root: '/unused-published-verification-fixture', tag: TAG}, {draft, assets: [asset]}, expected, noDownload), /metadata does not match/);
+  }
 });
