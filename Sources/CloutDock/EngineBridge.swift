@@ -19,7 +19,7 @@ private struct WorkerRequest: Encodable {
     let sessionDir: String
 }
 
-struct WorkerMessage: Decodable {
+struct WorkerMessage: Decodable, Sendable {
     var type: String
     var pid: Int32?
     var accountId: String?
@@ -31,6 +31,43 @@ struct WorkerMessage: Decodable {
     var fetchedAt: String?
     var source: String?
     var message: String?
+    var code: String?
+
+    /// Worker messages are diagnostics, never display text. Only stable,
+    /// allowlisted protocol codes can select a native localized explanation.
+    var localizedFailure: AppFailure {
+        switch code {
+        case "cancelled": return .cancelled
+        case "deadline":
+            return .message(L10n.text("Zeitüberschreitung. Der letzte bekannte Stand bleibt erhalten."))
+        case "login_blocked":
+            return .message(L10n.text("Die Plattform hat das Anmeldefenster blockiert. Bitte später erneut versuchen."))
+        case "invalid_account", "invalid_id":
+            return .message(L10n.text("Ein gültiger Account ist erforderlich."))
+        case "unsupported":
+            return .message(L10n.text("Diese Plattform unterstützt noch keine Follower-Zahlen."))
+        case "invalid_url", "invalid_profile":
+            return .message(L10n.text("Bitte einen gültigen Profil- oder Kanalnamen für die ausgewählte Plattform verwenden."))
+        case "invalid_session_dir":
+            return .message(L10n.text("Das lokale Sitzungsverzeichnis ist ungültig."))
+        case "invalid_request", "invalid_json":
+            return .message(L10n.text("Die App-Anfrage ist ungültig."))
+        case "invalid_operation":
+            return .message(L10n.text("Der angeforderte Vorgang ist unbekannt."))
+        case "runtime_version":
+            return .message(L10n.text("Fetchary benötigt Node.js 26 oder neuer. Bitte die App mit dieser Version erstellen."))
+        case "engine_unavailable":
+            return .message(L10n.text("Fetchary ist nicht vollständig installiert. Bitte die App erneut erstellen."))
+        case "input_error":
+            return .message(L10n.text("Die Verbindung zur Fetchary-Engine wurde unterbrochen."))
+        case "request_too_large":
+            return .message(L10n.text("Die Anfrage an Fetchary ist zu groß."))
+        case "too_many_messages":
+            return .message(L10n.text("Zu viele App-Anfragen."))
+        default:
+            return .message(L10n.text("Der Vorgang konnte nicht abgeschlossen werden. Bitte später erneut versuchen."))
+        }
+    }
 }
 
 struct FetchedAudience {
@@ -50,7 +87,7 @@ final class EngineBridge {
     private var active: WorkerProcess?
 
     private func worker() throws -> WorkerProcess {
-        guard active == nil else { throw AppFailure.message("Ein anderer Abruf läuft noch.") }
+        guard active == nil else { throw AppFailure.message(L10n.text("Ein anderer Abruf läuft noch.")) }
         let environment = ProcessInfo.processInfo.environment
         let node: URL
         if let override = environment["CLOUTDOCK_NODE_PATH"], !override.isEmpty {
@@ -64,13 +101,13 @@ final class EngineBridge {
             script = path.pathExtension == "cjs" ? path : path.appendingPathComponent("worker.cjs")
         } else {
             guard let resources = Bundle.main.resourceURL else {
-                throw AppFailure.message("Das App-Paket ist unvollständig. Bitte die App mit scripts/build-macos.sh bauen.")
+                throw AppFailure.message(L10n.text("Das App-Paket ist unvollständig. Bitte die App mit scripts/build-macos.sh bauen."))
             }
             script = resources.appendingPathComponent("engine/worker.cjs")
         }
         guard FileManager.default.isExecutableFile(atPath: node.path),
               FileManager.default.fileExists(atPath: script.path) else {
-            throw AppFailure.message("Die mitgelieferte Fetchary-Engine fehlt. Bitte die App mit scripts/build-macos.sh bauen.")
+            throw AppFailure.message(L10n.text("Die mitgelieferte Fetchary-Engine fehlt. Bitte die App mit scripts/build-macos.sh bauen."))
         }
         return WorkerProcess(node: node, script: script)
     }
@@ -89,7 +126,7 @@ final class EngineBridge {
               let status = result.status, let timestamp = result.fetchedAt,
               let date = DisplayFormat.parseISO8601(timestamp),
               result.count.map({ $0 >= 0 && $0 <= 9_007_199_254_740_991 }) ?? true else {
-            throw AppFailure.message("Die Fetchary-Engine hat eine ungültige Antwort geliefert.")
+            throw AppFailure.message(L10n.text("Die Fetchary-Engine hat eine ungültige Antwort geliefert."))
         }
         return FetchedAudience(
             count: result.count, metric: metric, approximate: result.approximate,
@@ -97,18 +134,19 @@ final class EngineBridge {
         )
     }
 
-    func login(_ account: SocialAccount, sessionDirectory: URL, onReady: @escaping @MainActor () -> Void) async throws {
+    func login(_ account: SocialAccount, sessionDirectory: URL,
+               onReady: @escaping @MainActor @Sendable () -> Void) async throws {
         let operation = try worker()
         active = operation
         defer { if active === operation { active = nil } }
         let messages = try await operation.run(
             command: "login", account: account, sessionDirectory: sessionDirectory,
             timeout: 315, onMessage: { message in
-                if message.type == "login_ready" { Task { @MainActor in onReady() } }
+                if message.type == "login_ready" { onReady() }
             }
         )
         guard messages.contains(where: { $0.type == "login_complete" && $0.accountId == account.id }) else {
-            throw AppFailure.message("Die Anmeldung wurde nicht gespeichert.")
+            throw AppFailure.message(L10n.text("Die Anmeldung wurde nicht gespeichert."))
         }
     }
 
@@ -124,7 +162,7 @@ final class EngineBridge {
             timeout: 15, onMessage: { _ in }
         )
         guard messages.contains(where: { $0.type == "logout_complete" && $0.accountId == account.id }) else {
-            throw AppFailure.message("Die lokale Sitzung konnte nicht entfernt werden.")
+            throw AppFailure.message(L10n.text("Die lokale Sitzung konnte nicht entfernt werden."))
         }
     }
 }
@@ -144,7 +182,7 @@ final class WorkerProcess: @unchecked Sendable {
     private var browserPIDs: Set<Int32> = []
     private var messages: [WorkerMessage] = []
     private var completion: CheckedContinuation<[WorkerMessage], Error>?
-    private var onMessage: ((WorkerMessage) -> Void)?
+    private var onMessage: (@MainActor @Sendable (WorkerMessage) -> Void)?
     private var exitCode: Int32?
     private var stdoutFinished = false
     private var stderrFinished = false
@@ -161,12 +199,13 @@ final class WorkerProcess: @unchecked Sendable {
     }
 
     func run(command: String, account: SocialAccount, sessionDirectory: URL,
-             timeout: TimeInterval, onMessage: @escaping (WorkerMessage) -> Void) async throws -> [WorkerMessage] {
+             timeout: TimeInterval,
+             onMessage: @escaping @MainActor @Sendable (WorkerMessage) -> Void) async throws -> [WorkerMessage] {
         let request = WorkerRequest(account: WorkerAccount(account), sessionDir: sessionDirectory.path)
         var payload = try JSONEncoder().encode(request)
         payload.append(0x0A)
         guard payload.count <= 16_384 else {
-            throw AppFailure.message("Die Anfrage an Fetchary ist zu groß.")
+            throw AppFailure.message(L10n.text("Die Anfrage an Fetchary ist zu groß."))
         }
         return try await withTaskCancellationHandler(operation: {
             try await withCheckedThrowingContinuation { continuation in
@@ -217,7 +256,7 @@ final class WorkerProcess: @unchecked Sendable {
         do {
             try child.run()
         } catch {
-            finish(.failure(AppFailure.message("Die Fetchary-Engine konnte nicht gestartet werden.")))
+            finish(.failure(AppFailure.message(L10n.text("Die Fetchary-Engine konnte nicht gestartet werden."))))
             return
         }
 
@@ -230,12 +269,12 @@ final class WorkerProcess: @unchecked Sendable {
                 input = nil
             }
         } catch {
-            abort(AppFailure.message("Die Anfrage konnte nicht an Fetchary übergeben werden."))
+            abort(AppFailure.message(L10n.text("Die Anfrage konnte nicht an Fetchary übergeben werden.")))
             return
         }
         queue.asyncAfter(deadline: .now() + timeout) { [weak self] in
             guard let self, !self.completed else { return }
-            self.abort(AppFailure.message("Zeitüberschreitung. Der letzte bekannte Stand bleibt erhalten."))
+            self.abort(AppFailure.message(L10n.text("Zeitüberschreitung. Der letzte bekannte Stand bleibt erhalten.")))
         }
     }
 
@@ -251,7 +290,7 @@ final class WorkerProcess: @unchecked Sendable {
                     if count == 0 { break }
                     if count < 0 {
                         if errno == EINTR { continue }
-                        throw AppFailure.message("Die Verbindung zur Fetchary-Engine wurde unterbrochen.")
+                        throw AppFailure.message(L10n.text("Die Verbindung zur Fetchary-Engine wurde unterbrochen."))
                     }
                     let data = Data(buffer.prefix(count))
                     if isStandardOutput {
@@ -264,7 +303,7 @@ final class WorkerProcess: @unchecked Sendable {
                         queue.sync {
                             self.errorBytes += data.count
                             if self.errorBytes > 1_048_576 && self.forcedError == nil && !self.completed {
-                                self.abort(AppFailure.message("Die Diagnoseausgabe von Fetchary ist zu groß."))
+                                self.abort(AppFailure.message(L10n.text("Die Diagnoseausgabe von Fetchary ist zu groß.")))
                             }
                         }
                     }
@@ -273,7 +312,7 @@ final class WorkerProcess: @unchecked Sendable {
             } catch {
                 queue.async {
                     if !self.completed {
-                        self.abort(AppFailure.message("Die Verbindung zur Fetchary-Engine wurde unterbrochen."))
+                        self.abort(AppFailure.message(L10n.text("Die Verbindung zur Fetchary-Engine wurde unterbrochen.")))
                     }
                 }
             }
@@ -290,7 +329,7 @@ final class WorkerProcess: @unchecked Sendable {
         guard !completed else { return }
         outputBytes += chunk.count
         guard outputBytes <= 1_048_576, outputBuffer.count + chunk.count <= 65_536, messages.count <= 128 else {
-            abort(AppFailure.message("Die Fetchary-Antwort ist zu groß oder ungültig."))
+            abort(AppFailure.message(L10n.text("Die Fetchary-Antwort ist zu groß oder ungültig.")))
             return
         }
         outputBuffer.append(chunk)
@@ -299,7 +338,7 @@ final class WorkerProcess: @unchecked Sendable {
             outputBuffer.removeSubrange(...newline)
             if line.isEmpty { continue }
             guard messages.count < 128 else {
-                abort(AppFailure.message("Die Fetchary-Engine hat zu viele Antworten geliefert."))
+                abort(AppFailure.message(L10n.text("Die Fetchary-Engine hat zu viele Antworten geliefert.")))
                 return
             }
             do {
@@ -309,9 +348,13 @@ final class WorkerProcess: @unchecked Sendable {
                     if exitCode != nil { cleanUpBrowserGroups() }
                 }
                 messages.append(message)
-                if forcedError == nil { onMessage?(message) }
+                if forcedError == nil, let onMessage {
+                    // Enter the callback only after switching executors. A hop
+                    // inside a caller's closure cannot protect its own entry.
+                    Task { @MainActor in onMessage(message) }
+                }
             } catch {
-                abort(AppFailure.message("Die Fetchary-Antwort konnte nicht gelesen werden."))
+                abort(AppFailure.message(L10n.text("Die Fetchary-Antwort konnte nicht gelesen werden.")))
                 return
             }
         }
@@ -324,11 +367,11 @@ final class WorkerProcess: @unchecked Sendable {
         if let forcedError {
             finish(.failure(forcedError))
         } else if let error = messages.last(where: { $0.type == "error" }) {
-            finish(.failure(AppFailure.message(error.message ?? "Der Vorgang konnte nicht abgeschlossen werden.")))
+            finish(.failure(error.localizedFailure))
         } else if code != 0 {
-            finish(.failure(AppFailure.message("Fetchary hat den Vorgang beendet (Code \(code)). Der letzte Stand bleibt erhalten.")))
+            finish(.failure(AppFailure.message(L10n.text("Fetchary hat den Vorgang beendet (Code %1$lld). Der letzte Stand bleibt erhalten.", Int64(code)))))
         } else if !outputBuffer.isEmpty {
-            finish(.failure(AppFailure.message("Die Fetchary-Antwort ist unvollständig.")))
+            finish(.failure(AppFailure.message(L10n.text("Die Fetchary-Antwort ist unvollständig."))))
         } else {
             finish(.success(messages))
         }
@@ -343,7 +386,7 @@ final class WorkerProcess: @unchecked Sendable {
                 data.append(0x0A)
                 try input.write(contentsOf: data)
             } catch {
-                self.abort(AppFailure.message("Die Anmeldebestätigung konnte nicht übergeben werden."))
+                self.abort(AppFailure.message(L10n.text("Die Anmeldebestätigung konnte nicht übergeben werden.")))
             }
         }
     }

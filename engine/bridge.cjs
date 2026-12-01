@@ -147,21 +147,39 @@ function normalizeInsight(account, result, now = new Date()) {
   return output;
 }
 
+function errorChain(error) {
+  const chain = [];
+  const seen = new Set();
+  while (error && typeof error === 'object' && !seen.has(error) && chain.length < 5) {
+    seen.add(error); chain.push(error); error = error.cause;
+  }
+  return chain;
+}
+
 function classifyError(error, signal) {
   if (signal?.aborted) return { status: 'extraction_error', reason: signal.reason?.code === 'deadline' ? 'timeout' : 'cancelled' };
-  if (error?.status === 401) return { status: 'login_required', reason: 'login_required' };
-  if ([403,429].includes(error?.status)) return { status: 'blocked', reason: error.status === 429 ? 'rate_limited' : 'blocked' };
-  if (error?.name === 'FetcharyValidationError') return { status: 'extraction_error', reason: 'session_or_configuration_invalid' };
-  if (error?.phase === 'launch') return { status: 'extraction_error', reason: 'browser_unavailable' };
-  if (error?.name === 'AbortError' || error?.name === 'TimeoutError') return { status: 'extraction_error', reason: 'timeout' };
+  // Fetchary wraps browser navigation/resource errors. Inspect bounded causes
+  // for status codes without exposing upstream messages, URLs or request data.
+  const chain = errorChain(error);
+  const status = chain.find(item => [401,403,429].includes(item.status))?.status;
+  if (status === 401) return { status: 'login_required', reason: 'login_required' };
+  if ([403,429].includes(status)) return { status: 'blocked', reason: status === 429 ? 'rate_limited' : 'blocked' };
+  if (chain.some(item => item.name === 'FetcharyValidationError')) return { status: 'extraction_error', reason: 'session_or_configuration_invalid' };
+  if (chain.some(item => item.phase === 'launch')) return { status: 'extraction_error', reason: 'browser_unavailable' };
+  if (chain.some(item => ['AbortError','TimeoutError'].includes(item.name))) return { status: 'extraction_error', reason: 'timeout' };
+  if (chain.some(item => item.name === 'FetcharyBrowserError' && item.phase === 'resource')) {
+    return { status: 'extraction_error', reason: 'browser_capture_failed' };
+  }
   return { status: 'extraction_error', reason: 'network_or_parser_error' };
 }
 
 function errorMessage(error) {
   if (error instanceof BridgeError) return error.message;
-  if (error?.status === 401) return 'Die Plattform verlangt eine erneute Anmeldung.';
-  if ([403,429].includes(error?.status)) return 'Die Plattform hat den Zugriff vorübergehend eingeschränkt.';
-  if (error?.phase === 'launch') return 'Der mitgelieferte Browser konnte nicht gestartet werden. Bitte die App erneut erstellen.';
+  const classification = classifyError(error);
+  if (classification.status === 'login_required') return 'Die Plattform verlangt eine erneute Anmeldung.';
+  if (classification.status === 'blocked') return 'Die Plattform hat den Zugriff vorübergehend eingeschränkt.';
+  if (classification.reason === 'browser_unavailable') return 'Der mitgelieferte Browser konnte nicht gestartet werden. Bitte die App erneut erstellen.';
+  if (classification.reason === 'browser_capture_failed') return 'Der Browser konnte die Plattformseite nicht vollständig lesen.';
   return 'Der Vorgang konnte nicht abgeschlossen werden. Bitte später erneut versuchen.';
 }
 
@@ -182,6 +200,9 @@ async function runOperation(operation, request, { api, signal, emit = () => {}, 
     try {
       const result = await abortable(api.extractSocialInsights(account.url, {
         mode: 'auto', consent: 'reject', timeout: 30_000, insecure: false, cacheTtlMs: 0, signal,
+        // The pinned Fetchary 3 defaults to a device profile for public requests.
+        // Instagram and Threads expose their public counts with native defaults.
+        ...(['instagram','threads'].includes(account.platform) ? {profileRotation: 'off'} : {}),
         ...(launchBrowser ? {launchBrowser} : {}),
         ...(account.useSession ? {session,sessionDir} : {}),
       }), signal);
@@ -189,18 +210,33 @@ async function runOperation(operation, request, { api, signal, emit = () => {}, 
     } catch (error) { return { ...baseResult(account,now()), ...classifyError(error,signal) }; }
   }
   if (operation === 'login') {
-    await abortable(api.login(account.url, {
-      session,sessionDir,insecure:false,timeout:300_000,signal,
-      ...(launchBrowser ? {launchBrowser} : {}),
-      confirm: async ({signal: loginSignal}) => {
-        emit({type:'login_ready'});
-        const combined = signal && loginSignal ? AbortSignal.any([signal,loginSignal]) : signal ?? loginSignal;
-        const action = await abortable(readAction(),combined);
-        if (!isRecord(action) || action.action !== 'confirm') {
-          throw new BridgeError('cancelled','Anmeldung abgebrochen. Es wurde keine neue Sitzung gespeichert.');
-        }
-      },
-    }),signal);
+    // LinkedIn rejects anonymous profile navigation with HTTP 999 even when its
+    // sign-in page is accessible. Keep the profile identity and the session's
+    // original host, but start the visible browser at that host's login route.
+    const loginUrl = account.platform === 'linkedin' ? new URL('/login', account.url).href : account.url;
+    try {
+      await abortable(api.login(loginUrl, {
+        session,sessionDir,insecure:false,timeout:300_000,signal,
+        ...(launchBrowser ? {launchBrowser} : {}),
+        confirm: async ({signal: loginSignal}) => {
+          emit({type:'login_ready'});
+          const combined = signal && loginSignal ? AbortSignal.any([signal,loginSignal]) : signal ?? loginSignal;
+          const action = await abortable(readAction(),combined);
+          if (!isRecord(action) || action.action !== 'confirm') {
+            throw new BridgeError('cancelled','Anmeldung abgebrochen. Es wurde keine neue Sitzung gespeichert.');
+          }
+        },
+      }),signal);
+    } catch (error) {
+      const chain = errorChain(error);
+      const cancelled = signal?.aborted || chain.some(item => item instanceof BridgeError
+        || ['AbortError','TimeoutError'].includes(item.name) || ['cancelled','deadline'].includes(item.code));
+      if (!cancelled && chain.some(item => item.name === 'FetcharyBrowserError' && item.phase === 'login'
+          && [403,429,999].includes(item.status))) {
+        throw new BridgeError('login_blocked','Die Plattform hat das Anmeldefenster blockiert. Bitte später erneut versuchen.');
+      }
+      throw error;
+    }
     return {type:'login_complete',accountId:account.id};
   }
   if (operation === 'logout') {

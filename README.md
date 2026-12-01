@@ -1,28 +1,32 @@
 # CloutDock ⚓
 
-CloutDock puts your social audience in the macOS Dock.
+CloutDock keeps your social audience in the macOS menu bar.
 See follower and subscriber counts across your accounts without opening every platform.
-Keep your accounts, measurements and optional sign-in sessions on your Mac.
+Click the total to open your overview while your accounts and measurements stay on your Mac.
 
-![CloutDock showing a real public GitHub follower measurement](docs/evidence/native-dark.png)
+![CloutDock follower overview with platform logos and German thousands separators](docs/evidence/native-german-thousands.png)
 
-Add a profile or channel URL in Settings, then refresh the overview. CloutDock remembers the last successful measurement when a platform is unavailable, and keeps refreshing while its window is closed.
+Click the number in the menu bar, choose Settings and enter your username or channel name. CloutDock creates the profile link for you and remembers the last successful measurement when a platform is unavailable. Close the popover to keep the total visible while automatic refreshes continue.
 
 ## What it does
 
 - Follow accounts on Instagram, TikTok, LinkedIn, YouTube, X, Threads, Twitch, GitHub and Telegram.
 - Keep multiple accounts for the same platform, with your own labels.
-- Show a compact total in the Dock, with indicators for incomplete, stale or approximate data.
+- Keep the total visible in the menu bar, with a compact indicator for incomplete or stale data and precision details in its tooltip.
 - Refresh every 15 minutes, hourly, every six hours or daily.
 - Pause individual accounts and keep their recorded measurements.
 - Sign in through a separate browser when a platform requires it.
 - Adapt the native glass interface to light mode, dark mode and accessibility preferences.
+- Use German, English or Spanish, switch instantly in Settings → Language, or follow the system language.
+- Recognize platforms by their genuine logos and brand colors, bundled locally for offline display.
 
 Availability depends on what each platform exposes. See the [platform notes](docs/COMPATIBILITY.md).
 
+Language selection is saved on your Mac and also controls numbers, dates, status messages and native menus. See the [localization notes](docs/LOCALIZATION.md).
+
 ## Install
 
-Requires macOS 14 or newer. Open the locally built `dist/CloutDock.app`, or copy it into Applications. The app includes its own runtime and browser; using it does not require a separate Node installation.
+Requires macOS 14 or newer. Open the locally built `dist/CloutDock.app`, or copy it into Applications. Launching the app adds its total to the menu bar. The app includes its own runtime and browser; using it does not require a separate Node installation.
 
 There is no published download release yet. Source builds and local signing are documented in the [build guide](docs/BUILD.md).
 
@@ -34,7 +38,7 @@ A failed refresh retains the last successful count and its original timestamp. R
 
 ## Keep control of your accounts
 
-Close the window to leave CloutDock running. Click its Dock icon to return, use `⌘R` to refresh, `⌘,` for Settings and `⌘Q` to quit completely.
+Click the menu bar total to open or close the overview below it. Closing the popover leaves CloutDock running and the total visible. With the overview open, use `⌘R` to refresh, `⌘,` for Settings and `⌘Q` or the Quit action to stop the app completely.
 
 Passwords are entered in the separate browser. Saved sessions stay on your Mac with private file permissions; their contents are not encrypted. Remove a local session in Settings whenever you want.
 
@@ -50,4 +54,5 @@ See the [changelog](docs/changelog.md) for release notes and changes.
 
 ## License
 
-MIT
+Application code: MIT. Third-party platform artwork retains its original rights;
+see the [brand sources and attribution](Sources/CloutDock/BrandAssets/README.md).

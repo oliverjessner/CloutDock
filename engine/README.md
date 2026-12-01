@@ -13,6 +13,13 @@ after the user finishes signing in. `{"action":"cancel"}`, EOF, a deadline, or
 SIGTERM cancels without deliberately saving a new session. Credentials are entered
 in the platform's visible browser and never forwarded through this protocol.
 
+LinkedIn sign-in starts at `https://www.linkedin.com/login`, because anonymous
+profile navigation can return HTTP 999 and close the login browser before the
+confirmation step. The stored profile URL and fetch target remain unchanged;
+the same account-scoped session still belongs to the original LinkedIn host.
+Verified login-navigation blocks (403, 429 or 999) use the safe `login_blocked`
+protocol code. Native callbacks enter the main actor before updating login UI.
+
 The result for `fetch` has these keys:
 
 ```json
@@ -98,3 +105,36 @@ five minutes; only the imported `main` test entry receives a shorter deadline.
 Captured local results are in `docs/evidence/github-worker-live.json` and
 `docs/evidence/worker-lifecycle.json`. The GitHub response reported unknown
 precision, which is preserved as `approximate: null`.
+
+## Native request profiles
+
+Instagram and Threads fetches explicitly use the public `profileRotation: 'off'` option.
+Fetchary 3.0 otherwise selects its new notebook request profile in every fresh
+worker. That profile returned no count for the reported accounts, while the native
+profile used by the installed Fetchary 2.2.2 CLI returned its public follower
+count. The app keeps the pinned dependency and verified TLS; other platforms keep
+their existing profile defaults. Saved-session behavior remains unchanged.
+
+The exact Threads CLI URL without `@` redirects to the same canonical app URL.
+With the native profile, the pinned library and actual worker return 1,500 rounded
+public followers (`approximate: true`, source `followerCount`) over HTTP, with no
+browser launch. See `docs/evidence/threads-cli-parity.json`.
+
+## Meta analytics compatibility
+
+`meta-browser.cjs` adapts the public Puppeteer browser surface supplied through
+Fetchary's `launchBrowser` option. In headless captures only, it omits nonnavigation
+HTTPS POSTs to exactly `/ajax/bz` (optional trailing slash) on `instagram.com`,
+`www.instagram.com` or the observed `www.threads.com` host, using the default HTTPS
+port and no URL credentials. That
+optional multipart logging request can lack exact body bytes in CDP and abort the
+pinned Fetchary capture. Main documents, profile/API/GraphQL requests, other hosts
+and the visible login browser keep their original handlers. The adapter preserves
+listener identity/removal and browser ownership. No dependency files are patched.
+
+The earlier notebook-profile capture reported an unavailable page. With the
+native profile, the same canonical URL and exact app options returned 1,056 public
+followers without a login. See `docs/evidence/instagram-cli-parity.json` for the
+comparison. Wrapped HTTP status errors and browser capture failures are classified
+through a bounded cause chain without copying upstream messages, URLs, request
+bodies or cookies into the native protocol.

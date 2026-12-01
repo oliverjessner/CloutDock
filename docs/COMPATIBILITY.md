@@ -2,7 +2,7 @@
 
 CloutDock follows the adapters in the pinned [Fetchary support matrix](https://github.com/oliverjessner/fetchary/blob/98b7fbe04730d9f6c61d671cdcca8533d79d3ed8/docs/SOCIAL_SUPPORT.md).
 
-| Platform | Measurement | Accepted profile path |
+| Platform | Measurement | Generated profile path |
 | --- | --- | --- |
 | Instagram | Followers | `/username` |
 | TikTok | Followers | `/@username` |
@@ -14,6 +14,10 @@ CloutDock follows the adapters in the pinned [Fetchary support matrix](https://g
 | GitHub | Followers | `/username` |
 | Telegram | Subscribers | `t.me/channel`, including public `/s/channel` aliases |
 
-Use full HTTPS URLs. Tracking parameters and fragments are removed; platform aliases and case-insensitive names are normalized. Individual posts, videos, repositories, service routes and private Telegram links are rejected. Several accounts on one platform are allowed, while duplicate canonical URLs are rejected.
+Choose a platform and enter its username or channel name, with or without a leading `@`. CloutDock builds and validates the profile link automatically. LinkedIn lets you choose person, company, school or showcase; YouTube supports a handle, channel ID, custom channel or legacy username.
 
-Support means the relevant Fetchary adapter exists. Access can still be blocked, require sign-in or omit a count. Only GitHub has been queried live during the current native acceptance; see [validation](VALIDATION.md). No missing count is replaced by likes, contacts, stars or zero.
+The menu bar total uses enabled accounts and remains visible when the overview popover is closed. Accounts without a measurement stay unknown rather than becoming zero.
+
+Existing accounts saved with profile URLs remain compatible. Editing keeps their profile type, including older YouTube links and LinkedIn company pages. Platform aliases and case-insensitive names are normalized; duplicate canonical profiles are rejected. Individual posts, videos, repositories, service routes and private Telegram links are not account names. Several accounts on one platform are allowed.
+
+Support means the relevant Fetchary adapter exists. Access can still be blocked, require sign-in or omit a count. GitHub, Instagram and Threads returned real follower counts during live acceptance. Instagram and Threads use Fetchary's native request profile to match the working CLI behavior; see [validation](VALIDATION.md). No missing count is replaced by likes, contacts, stars or zero.

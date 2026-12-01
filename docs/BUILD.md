@@ -2,11 +2,15 @@
 
 Requirements: macOS 14+, Xcode Command Line Tools with Swift 5.9+, Internet access for the initial runtime and browser downloads. The build targets the architecture of the build Mac (Apple Silicon or Intel); it does not produce a universal binary.
 
+Platform logos are checked-in PDF/SVG assets. SwiftPM packages them into `CloutDock_CloutDock.bundle`; the build script verifies every platform PDF and copies that resource bundle into the app. No logo download or image conversion tool is required to build or run CloutDock. Sources and third-party rights are recorded in [BrandAssets](../Sources/CloutDock/BrandAssets/README.md).
+
+The same resource bundle contains the German, English and Spanish `.lproj` catalogs. The build rejects a bundle missing any `Localizable.strings`; the wrapper declares all three supported languages. See [localization](LOCALIZATION.md).
+
 ```bash
 bash scripts/build-macos.sh
 ```
 
-Output: `dist/CloutDock.app`. Open it in Finder. Existing app bundles are retained as `CloutDock.previous.app`, with a timestamp when necessary.
+Output: `dist/CloutDock.app`. Open it in Finder; CloutDock starts in the menu bar. Click its total to open the overview popover. Existing app bundles are retained as `CloutDock.previous.app`, with a timestamp when necessary.
 
 The script downloads the official portable Node.js 26.13.1 archive, validates its pinned SHA-256, installs the exact Fetchary archive through `engine/package-lock.json`, verifies its API and matching package-local Chrome, runs the Node tests, compiles Swift, generates the existing icon artwork, packages all runtime files and signs the app ad hoc. Node is bundled from the official distribution because Homebrew Node depends on machine-specific libraries. No account credentials or signing identity are required.
 
@@ -18,11 +22,15 @@ Public APIs used: `extractSocialInsights`, `login`, `logout`, and their `launchB
 
 The bundle contains `Contents/MacOS/runtime/node` and the complete `Contents/Resources/engine` tree, including Fetchary's `.fetchary-browsers` directory. Runtime paths derive from the bundle, independently of the working directory. Node startup hooks, external TLS overrides and all inherited Puppeteer overrides are removed before worker launch.
 
+## Menu bar behavior
+
+CloutDock runs as a menu bar app. Its total stays visible while the overview popover is closed, and automatic refreshes continue. Launching the app does not create a normal desktop window. Use the menu bar total to open the UI, and the Quit action to stop the app and its worker.
+
 ## Local state
 
 Normal data directory: `~/Library/Application Support/CloutDock/`.
 
-- `state.json`: settings, configured accounts and actual measurements; directory permissions `700`, file permissions `600`.
+- `state.json`: settings, configured accounts and actual measurements; directory permissions `700`, file permissions `600`. Usernames entered in the editor are converted to canonical profile URLs before saving; existing saved account URLs need no migration. The older `showDockBadge` setting is retained only for file compatibility and does not control the always-visible menu bar total.
 - `sessions/`: Fetchary's separate, unencrypted cookie files, private permissions. Names are scoped to the account UUID. An account's local session is removed before deleting or changing its identity, including interrupted-login leftovers.
 
 Writes validate the state, write and synchronize a private temporary file, then atomically rename it over the previous state. Failed writes preserve the previous file. Corrupt or incompatible files remain intact and produce a visible storage error. Do not replace a broken file before retaining a copy for inspection.

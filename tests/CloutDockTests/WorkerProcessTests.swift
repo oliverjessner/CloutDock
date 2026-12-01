@@ -6,6 +6,9 @@ import XCTest
 /// Actual subprocesses exercise pipe draining and cancellation independently of
 /// Fetchary or the network. These tests never read the user's account state.
 final class WorkerProcessTests: XCTestCase {
+    private var originalLanguage = AppLanguage.system
+    override func setUp() { originalLanguage = L10n.language; L10n.language = .german }
+    override func tearDown() { L10n.language = originalLanguage }
     private func fixture(_ source: String) throws -> (URL, URL, URL) {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -60,6 +63,41 @@ final class WorkerProcessTests: XCTestCase {
         do { _ = try await task.value; XCTFail("Cancellation must fail the operation") }
         catch { XCTAssertEqual(error.localizedDescription, "Vorgang abgebrochen.") }
         XCTAssertTrue(FileManager.default.fileExists(atPath: directory.appendingPathComponent("cleaned").path), "A new operation must not start before cleanup has finished")
+    }
+
+    @MainActor
+    func testLoginNotificationsReachMainActorWhileWorkerWaitsForConfirmation() async throws {
+        let (node, script, directory) = try fixture("""
+        const readline = require('node:readline');
+        let started = false;
+        const lines = readline.createInterface({input: process.stdin});
+        lines.on('line', line => {
+          if (!started) {
+            started = true;
+            // PID zero is intentionally unowned; this case verifies callback
+            // isolation rather than browser-group cleanup, which has its own tests.
+            process.stdout.write('{"type":"browser_pid","pid":0}\\n');
+            process.stdout.write('{"type":"login_ready"}\\n');
+          } else if (JSON.parse(line).action === 'confirm') {
+            process.stdout.write('{"type":"login_complete"}\\n', () => process.exit(0));
+          }
+        });
+        """)
+        let operation = WorkerProcess(node: node, script: script)
+        let ready = expectation(description: "main-actor login callback delivered before worker completion")
+        let completed = expectation(description: "main-actor terminal notification delivered")
+        let messages = try await operation.run(command: "login",
+            account: SocialAccount(platform: .github, url: "https://github.com/example"),
+            sessionDirectory: directory, timeout: 5) { message in
+                MainActor.preconditionIsolated()
+                if message.type == "login_ready" {
+                    ready.fulfill()
+                    operation.send(action: "confirm")
+                }
+                if message.type == "login_complete" { completed.fulfill() }
+            }
+        await fulfillment(of: [ready, completed], timeout: 2)
+        XCTAssertEqual(messages.map(\.type), ["browser_pid", "login_ready", "login_complete"])
     }
 
     func testOversizedOutputIsRejectedAndChildStops() async throws {

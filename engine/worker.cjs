@@ -3,6 +3,7 @@
 
 const path = require('node:path');
 const {BridgeError,JsonLineInput,abortable,runOperation,errorMessage} = require('./bridge.cjs');
+const {guardMetaTelemetry} = require('./meta-browser.cjs');
 
 // A separate worker process owns each extraction and browser lifetime. The fixed
 // Fetchary commit exposes launchBrowser injection but no public dispose method.
@@ -45,6 +46,11 @@ function makeBrowserOwner({
       const pid=browser.process?.()?.pid;
       if(Number.isSafeInteger(pid) && pid>0)emit({type:'browser_pid',pid});
       if(closing || settings.signal?.aborted){await closeOne(browser);throw new BridgeError('cancelled','Vorgang beendet.');}
+      // Track ownership before adapting the browser so an unexpected wrapper
+      // failure still reaches the worker's browser cleanup. Visible login is
+      // unchanged; extraction omits only optional /ajax/bz analytics uploads
+      // on the exact Instagram/Threads hosts verified by live diagnostics.
+      if(settings.headless === true)guardMetaTelemetry(browser);
       return browser;
     },
     async close(){closing=true;await Promise.allSettled([...browsers].map(closeOne));},

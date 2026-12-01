@@ -1,0 +1,40 @@
+{
+  "testedAt": "2026-11-29T21:08:52.568578+00:00",
+  "authenticated": false,
+  "worker": "source worker with exact Instagram analytics guard",
+  "node": "bundled Node 26.13.1",
+  "cwd": "/tmp",
+  "exitCode": 0,
+  "stderrBytes": 0,
+  "events": [
+    {
+      "type": "browser_pid",
+      "pid": 17575
+    },
+    {
+      "type": "result",
+      "accountId": "123e4567-e89b-12d3-a456-426614174000",
+      "count": null,
+      "metric": "followers",
+      "approximate": null,
+      "status": "unavailable",
+      "reason": "not_exposed",
+      "fetchedAt": "2026-11-29T21:08:52.555Z",
+      "source": null
+    }
+  ],
+  "renderedPageDiagnostic": {
+    "title": "Profile isn't available • Instagram",
+    "passwordInputs": 0,
+    "usernameInputs": 0,
+    "followerLinks": 0,
+    "visibleLoginWall": false,
+    "noRawPageOrCookiesStored": true
+  },
+  "supportedMobileHTTPDiagnostic": {
+    "profile": "mobile-1",
+    "status": "unavailable",
+    "followers": null
+  },
+  "conclusion": "Analytics upload crash eliminated; anonymous Instagram page exposes no profile follower count. No authenticated-login or follower-count success claim."
+}

@@ -1,19 +1,19 @@
 {
-  "name": "cloutdock",
-  "version": "0.1.0",
-  "private": true,
-  "description": "Native macOS Dock app for your social audience",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/oliverjessner/CloutDock.git"
-  },
-  "engines": {
-    "node": ">=26.0.0"
-  },
-  "scripts": {
-    "test": "node --test engine/test/*.test.cjs",
-    "test:swift": "swift test",
-    "build:macos": "bash scripts/build-macos.sh"
-  }
+    "name": "cloutdock",
+    "version": "0.1.0",
+    "private": true,
+    "description": "Native macOS Dock app for your social audience",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/oliverjessner/CloutDock.git"
+    },
+    "engines": {
+        "node": ">=26.0.0"
+    },
+    "scripts": {
+        "test": "node --test engine/test/*.test.cjs",
+        "test:swift": "swift test",
+        "build:macos": "bash scripts/build-macos.sh"
+    }
 }

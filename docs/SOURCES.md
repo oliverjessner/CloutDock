@@ -1,6 +1,12 @@
 # Quellen und Integrationsgrundlage
 
-Prüfdatum: 29. November 2026.
+Prüfdatum: 30. November 2026.
+
+## Plattformlogos und Markenfarben
+
+Alle neun Plattformlogos stammen aus den offiziellen Brand-Ressourcen. Primärquellen, Farben und Rechtehinweise stehen in den [Brand-Asset-Quellen](../Sources/CloutDock/BrandAssets/README.md); das [Manifest](../Sources/CloutDock/BrandAssets/source-manifest.json) enthält Downloadquellen, Herkunfts- und Bundle-Prüfsummen sowie dokumentierte Formatkonvertierungen. Keine nachgezeichneten Ersatzzeichen oder externen Logo-Abfragen zur Laufzeit.
+
+Native PDFs und die SVGs der HTML-Vorschau sind im Repository enthalten. Instagrams offizieller Verlauf enthält bereits in der Originaldatei Rasterdaten; dessen Auflösung wird für die lokale Nutzung reduziert, die originalen Vektor-Clippingpfade bleiben erhalten. TikToks mehrfarbiges Zeichen, LinkedIns Blau, YouTubes aktuelles Rot, Twitchs Violett und Telegrams Verlauf bleiben erhalten; X, Threads und GitHub verwenden Schwarz/Weiß.
 
 ## Fetchary
 
@@ -21,8 +27,9 @@ Die Fetchary-Dokumentation beschreibt überwiegend fixturegestützte Parserabdec
 
 - [NSVisualEffectView](https://developer.apple.com/documentation/appkit/nsvisualeffectview): native Transparenz und Vibrancy.
 - [Behind-window blending](https://developer.apple.com/documentation/appkit/nsvisualeffectview/blendingmode-swift.enum/behindwindow): Hintergrundunschärfe über Desktop und anderen Fenstern.
-- [NSDockTile](https://developer.apple.com/documentation/appkit/nsdocktile): Dock-Badge und App-Symbol.
-- [badgeLabel](https://developer.apple.com/documentation/appkit/nsdocktile/badgelabel): kurze benutzerdefinierte Zeichenfolge am Dock-Symbol.
+- [NSStatusItem](https://developer.apple.com/documentation/appkit/nsstatusitem): dauerhaftes Menüleistenelement mit Gesamtzahl.
+- [NSPopover](https://developer.apple.com/documentation/appkit/nspopover): unter dem Status-Item verankerte Übersicht.
+- [Accessory-Aktivierungsrichtlinie](https://developer.apple.com/documentation/appkit/nsapplication/activationpolicy-swift.enum/accessory): App ohne Dock-Symbol.
 
 ## Runtime
 

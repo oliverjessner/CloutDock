@@ -112,12 +112,81 @@ test('fetch operation uses verified TLS, bounded auto extraction and explicit se
   assert.equal(received.options.session,`cloutdock-${account.id}`);assert.equal(received.options.sessionDir,request.sessionDir);
 });
 
+test('Instagram uses native request defaults for public and saved-session fetches only',async()=>{
+  let received;
+  const api={extractSocialInsights:async(url,options)=>{
+    received={url,options};return insight({platform:'instagram',url});
+  }};
+  for(const useSession of [false,true]){
+    const result=await runOperation('fetch',{...request,account:{...account,platform:'instagram',url:'https://instagram.com/example',useSession}},{api});
+    assert.equal(result.count,127);
+    assert.equal(received.url,'https://www.instagram.com/example');
+    assert.equal(received.options.profileRotation,'off');
+    assert.equal(received.options.insecure,false);
+    assert.equal(received.options.mode,'auto');
+    assert.equal(received.options.timeout,30000);
+    assert.equal('profile' in received.options,false);
+    assert.equal('session' in received.options,useSession);
+    if(useSession){
+      assert.equal(received.options.session,`cloutdock-${account.id}`);
+      assert.equal(received.options.sessionDir,request.sessionDir);
+    }
+  }
+  await runOperation('fetch',request,{api});
+  assert.equal('profileRotation' in received.options,false);
+  assert.equal('profile' in received.options,false);
+  assert.equal(received.options.insecure,false);
+  assert.equal(received.options.mode,'auto');
+  assert.equal(received.options.timeout,30000);
+});
+
+test('Threads keeps public rounded followers with native request defaults and explicit sessions only',async()=>{
+  const calls=[];
+  const api={extractSocialInsights:async(url,options)=>{
+    calls.push({url,options});
+    // Reproduce the integration regression: the device profile exposes no
+    // follower metric, while Fetchary-native supplies the public rounded count.
+    return insight({platform:'threads',url,status:options.profileRotation==='off'?'available':'unavailable',
+      metrics:{followers:options.profileRotation==='off'?1500:null},
+      sources:{followers:{type:'vendor',field:'followerCount',approximate:true}}});
+  }};
+  for(const useSession of [false,true]){
+    const result=await runOperation('fetch',{...request,account:{...account,platform:'threads',url:'https://threads.net/@example',useSession}},{api});
+    assert.equal(result.count,1500);assert.equal(result.approximate,true);
+    assert.equal(result.status,'available');assert.equal(result.source,'followerCount');
+    const {url,options}=calls.at(-1);
+    assert.equal(url,'https://www.threads.com/@example');
+    assert.equal(options.profileRotation,'off');
+    assert.equal(options.mode,'auto');assert.equal(options.insecure,false);
+    assert.equal(options.timeout,30000);assert.equal(options.cacheTtlMs,0);
+    assert.equal('session' in options,useSession);assert.equal('sessionDir' in options,useSession);
+    if(useSession){assert.equal(options.session,`cloutdock-${account.id}`);assert.equal(options.sessionDir,request.sessionDir);}
+  }
+});
+
 test('network and rate-limit errors produce null instead of a destructive zero',async()=>{
   for(const [error,status,reason]of [[new Error('secret-url?token=secret'),'extraction_error','network_or_parser_error'],[{status:429},'blocked','rate_limited'],[{status:401},'login_required','login_required'],[{phase:'launch'},'extraction_error','browser_unavailable']]) {
     const result=await runOperation('fetch',request,{api:{extractSocialInsights:async()=>{throw error;}}});
     assert.equal(result.count,null);assert.equal(result.status,status);assert.equal(result.reason,reason);
     assert.equal(JSON.stringify(result).includes('secret'),false);
   }
+});
+
+test('wrapped browser failures retain their actionable status without exposing request details',async()=>{
+  const cases = [
+    [{name:'FetcharyBrowserError',phase:'resource',message:'secret body'},'extraction_error','browser_capture_failed'],
+    [{name:'FetcharyBrowserError',phase:'navigation',cause:{status:401,message:'secret cookie'}},'login_required','login_required'],
+    [{name:'FetcharyBrowserError',phase:'resource',cause:{status:429,message:'secret URL'}},'blocked','rate_limited'],
+    [{name:'FetcharyBrowserError',phase:'navigation',cause:{status:403}},'blocked','blocked'],
+  ];
+  for (const [error,status,reason] of cases) {
+    const result=await runOperation('fetch',request,{api:{extractSocialInsights:async()=>{throw error;}}});
+    assert.equal(result.count,null);assert.equal(result.status,status);assert.equal(result.reason,reason);
+    assert.equal(JSON.stringify(result).includes('secret'),false);
+  }
+  const cyclic=new Error('secret');cyclic.cause=cyclic;
+  const result=await runOperation('fetch',request,{api:{extractSocialInsights:async()=>{throw cyclic;}}});
+  assert.equal(result.reason,'network_or_parser_error');
 });
 
 test('overall deadline ends a hung extraction without reporting fresh data',async()=>{
@@ -134,6 +203,95 @@ test('login only saves after explicit confirmation and sends no cookie values to
   const result=await runOperation('login',request,{api,emit:e=>events.push(e),readAction:async()=>({action:'confirm'})});
   assert.equal(saved,true);assert.deepEqual(events,[{type:'login_ready'}]);
   assert.deepEqual(result,{type:'login_complete',accountId:account.id});
+});
+
+test('LinkedIn signs in at the same-host login page without replacing the profile or session identity',async()=>{
+  for(const [index,url]of ['https://www.linkedin.com/in/example','https://linkedin.com/company/example'].entries()){
+    const storedAccount=Object.freeze({...account,id:`linkedin-${index}`,platform:'linkedin',url});
+    const storedRequest=Object.freeze({...request,account:storedAccount});
+    const snapshot=structuredClone(storedRequest);
+    const events=[];let loginCall;let fetchCall;
+    const signal=new AbortController().signal;
+    const launchBrowser=()=>assert.fail('the injected API must not launch a browser');
+    const api={
+      login:async(target,options)=>{
+        loginCall={target,options};
+        // Model the verified upstream failure at the profile, before confirm.
+        if(new URL(target).pathname!=='/login')throw {name:'FetcharyBrowserError',phase:'login',status:999};
+        await options.confirm({signal});
+      },
+      extractSocialInsights:async(target,options)=>{
+        fetchCall={target,options};return insight({platform:'linkedin',url:target});
+      },
+    };
+    const completed=await runOperation('login',storedRequest,{api,signal,launchBrowser,emit:event=>events.push(event),readAction:async()=>({action:'confirm'})});
+    const canonicalProfile=validateAccount(storedAccount).url;
+    assert.equal(loginCall.target,'https://www.linkedin.com/login');
+    assert.equal(new URL(loginCall.target).origin,new URL(canonicalProfile).origin);
+    assert.equal(loginCall.options.session,`cloutdock-${storedAccount.id}`);
+    assert.equal(loginCall.options.sessionDir,storedRequest.sessionDir);
+    assert.equal(loginCall.options.insecure,false);assert.equal(loginCall.options.timeout,300000);
+    assert.equal(loginCall.options.signal,signal);assert.equal(loginCall.options.launchBrowser,launchBrowser);
+    assert.deepEqual(events,[{type:'login_ready'}]);
+    assert.deepEqual(completed,{type:'login_complete',accountId:storedAccount.id});
+    const fetched=await runOperation('fetch',{...storedRequest,account:{...storedAccount,useSession:true}},{api});
+    assert.equal(fetched.count,127);assert.equal(fetchCall.target,canonicalProfile);
+    assert.equal(fetchCall.options.session,loginCall.options.session);
+    assert.equal(fetchCall.options.sessionDir,loginCall.options.sessionDir);
+    assert.deepEqual(storedRequest,snapshot,'login must not rewrite persisted profile data');
+  }
+});
+
+test('other platforms keep their canonical profile as the visible login target',async()=>{
+  const profiles=[
+    ['instagram','https://www.instagram.com/example'],['tiktok','https://www.tiktok.com/@example'],
+    ['youtube','https://www.youtube.com/@example'],['x','https://x.com/example'],
+    ['threads','https://www.threads.com/@example'],['twitch','https://www.twitch.tv/example'],
+    ['github','https://github.com/example'],['telegram','https://t.me/example'],
+  ];
+  for(const [platform,url]of profiles){
+    const loginAccount={...account,platform,url};let target;
+    await runOperation('login',{...request,account:loginAccount},{
+      api:{login:async(value,options)=>{target=value;await options.confirm({signal:new AbortController().signal});}},
+      readAction:async()=>({action:'confirm'}),
+    });
+    assert.equal(target,validateAccount(loginAccount).url,platform);
+  }
+});
+
+test('blocked login navigation gets a safe protocol code through a bounded error chain',async()=>{
+  for(const status of [403,429,999]){
+    const failure={name:'FetcharyBrowserError',phase:'login',status,message:'secret cookie and URL'};
+    for(const error of [failure,{name:'Error',message:'secret wrapper',cause:failure}]){
+      await assert.rejects(runOperation('login',request,{api:{login:async()=>{throw error;}}}),caught=>{
+        assert.ok(caught instanceof BridgeError);
+        assert.equal(caught.code,'login_blocked');
+        assert.equal(errorMessage(caught),'Die Plattform hat das Anmeldefenster blockiert. Bitte später erneut versuchen.');
+        assert.equal(JSON.stringify(caught).includes('secret'),false);
+        assert.equal(errorMessage(caught).includes('secret'),false);
+        assert.equal(caught.cause,undefined);
+        return true;
+      });
+    }
+  }
+});
+
+test('login error mapping preserves cancellation, deadlines and unrelated or unbounded causes',async()=>{
+  const blocked={name:'FetcharyBrowserError',phase:'login',status:999};
+  const cancelled=new BridgeError('cancelled','cancelled');cancelled.cause=blocked;
+  const deadline=new BridgeError('deadline','deadline');deadline.cause=blocked;
+  const cyclic={name:'Error'};cyclic.cause=cyclic;
+  let deep=blocked;for(let index=0;index<5;index++)deep={name:'Error',cause:deep};
+  for(const error of [cancelled,deadline,{name:'AbortError',cause:blocked},{name:'TimeoutError',cause:blocked},
+    {...blocked,phase:'resource'},{...blocked,name:'Error'},{...blocked,status:500},{...blocked,status:'999'},cyclic,deep]){
+    await assert.rejects(runOperation('login',request,{api:{login:async()=>{throw error;}}}),caught=>{
+      assert.equal(caught,error);return true;
+    });
+  }
+  const controller=new AbortController();let rejectLogin;
+  const pending=runOperation('login',request,{signal:controller.signal,api:{login:()=>new Promise((resolve,reject)=>{rejectLogin=reject;})}});
+  controller.abort(cancelled);rejectLogin(blocked);
+  await assert.rejects(pending,error=>{assert.equal(error,cancelled);return true;});
 });
 
 test('cancelled login leaves existing sessions unchanged',async()=>{

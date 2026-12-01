@@ -6,7 +6,7 @@ import Foundation
 final class AppStore: ObservableObject {
     @Published private(set) var accounts: [SocialAccount] = []
     @Published private(set) var refreshInterval: TimeInterval = 21_600
-    @Published private(set) var showDockBadge = true
+    @Published private(set) var language: AppLanguage = .system
     @Published private(set) var isRefreshing = false
     @Published private(set) var refreshingAccountID: String?
     @Published private(set) var isRemovingSession = false
@@ -26,11 +26,13 @@ final class AppStore: ObservableObject {
     private var timer: Timer?
     private var persistenceBlocked = false
     private var shuttingDown = false
+    // Retained only for reading/writing schema-1 files created by the Dock prototype.
+    private var legacyShowDockBadge = true
 
-    static let intervals: [(label: String, seconds: TimeInterval)] = [
-        ("Alle 15 Minuten", 900), ("Jede Stunde", 3600),
-        ("Alle 6 Stunden", 21_600), ("Einmal täglich", 86_400)
-    ]
+    static var intervals: [(label: String, seconds: TimeInterval)] { [
+        (L10n.text("Alle 30 Minuten"), 1_800), (L10n.text("Jede Stunde"), 3600),
+        (L10n.text("Alle 6 Stunden"), 21_600), (L10n.text("Einmal täglich"), 86_400)
+    ] }
 
     init(supportDirectory override: URL? = nil) {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -43,6 +45,7 @@ final class AppStore: ObservableObject {
     }
 
     var enabledAccounts: [SocialAccount] { accounts.filter(\.enabled) }
+    var fetchableAccounts: [SocialAccount] { enabledAccounts.filter { !$0.isStatic } }
     var isBusy: Bool { isRefreshing || loginFlow != nil || isRemovingSession }
     var hasRecordedCounts: Bool { enabledAccounts.contains { $0.latest != nil } }
     var total: Int? {
@@ -64,20 +67,29 @@ final class AppStore: ObservableObject {
         return (totalHasUncertainPrecision ? "≈ " : "") + DisplayFormat.count(total)
     }
 
+    private var menuBarSummary: MenuBarSummary {
+        MenuBarSummary(accounts: accounts, refreshInterval: refreshInterval)
+    }
+    var menuBarTitle: String { persistenceBlocked ? "—" : menuBarSummary.title }
+    var menuBarAccessibilityLabel: String {
+        persistenceBlocked ? L10n.text("CloutDock: gespeicherte Daten nicht lesbar") : menuBarSummary.accessibilityLabel
+    }
+    var menuBarToolTip: String {
+        persistenceBlocked ? L10n.text("CloutDock · Gespeicherte Daten nicht lesbar\nKlicken für die Übersicht") : menuBarSummary.toolTip
+    }
+
     func start() {
-        updateBadge()
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.objectWillChange.send() // Relative ages/stale labels advance.
-                self?.updateBadge()
                 self?.refreshIfDue()
             }
         }
-        if !enabledAccounts.isEmpty && !persistenceBlocked { requestRefresh() }
+        if !fetchableAccounts.isEmpty && !persistenceBlocked { requestRefresh() }
     }
 
     func refreshIfDue() {
-        guard !isBusy, !enabledAccounts.isEmpty, !persistenceBlocked else { return }
+        guard !isBusy, !fetchableAccounts.isEmpty, !persistenceBlocked else { return }
         if nextRefreshAt == nil || nextRefreshAt! <= Date() { requestRefresh() }
     }
 
@@ -87,35 +99,40 @@ final class AppStore: ObservableObject {
         refreshInterval = value
         nextRefreshAt = Date().addingTimeInterval(value)
         if !persist() { refreshInterval = oldValue; nextRefreshAt = oldNext }
-        updateBadge()
     }
 
-    func setDockBadge(_ value: Bool) {
-        guard !persistenceBlocked else { return }
-        let oldValue = showDockBadge
-        showDockBadge = value
-        if !persist() { showDockBadge = oldValue }
-        updateBadge()
+    func setLanguage(_ value: AppLanguage) {
+        guard value != language, !persistenceBlocked else { return }
+        let old = language
+        L10n.language = value
+        language = value
+        if !persist() {
+            L10n.language = old
+            language = old
+            storageIssue = L10n.text("Änderungen konnten nicht dauerhaft gespeichert werden. Bitte freien Speicherplatz und Zugriffsrechte im Datenordner prüfen.")
+        }
     }
 
     func setEnabled(_ id: String, _ enabled: Bool) {
         guard !isBusy, !persistenceBlocked, let index = accounts.firstIndex(where: { $0.id == id }) else { return }
         let oldValue = accounts[index].enabled
         accounts[index].enabled = enabled
-        guard persist() else { accounts[index].enabled = oldValue; updateBadge(); return }
-        updateBadge()
-        if enabled { requestRefresh() }
+        guard persist() else { accounts[index].enabled = oldValue; return }
+        if enabled && !accounts[index].isStatic { requestRefresh() }
     }
 
     func save(_ draft: AccountDraft) async throws {
-        guard !isBusy else { throw AppFailure.message("Bitte zuerst den laufenden Vorgang abschließen.") }
-        guard !persistenceBlocked else { throw AppFailure.message("Einstellungen können gerade nicht gespeichert werden.") }
-        let canonical = try draft.platform.canonicalURL(draft.url)
-        guard !accounts.contains(where: { $0.id != draft.editingID && $0.platform == draft.platform && $0.url == canonical }) else {
-            throw AppFailure.message("Dieser Account ist bereits hinzugefügt.")
+        guard !isBusy else { throw AppFailure.message(L10n.text("Bitte zuerst den laufenden Vorgang abschließen.")) }
+        guard !persistenceBlocked else { throw AppFailure.message(L10n.text("Einstellungen können gerade nicht gespeichert werden.")) }
+        let isStatic = draft.platform == .manual
+        let canonical = isStatic ? "" : try draft.platform.profileURL(for: draft.profileName, kind: draft.profileKind)
+        let fixedCount = isStatic ? try draft.validatedStaticCount() : nil
+        guard isStatic || !accounts.contains(where: { $0.id != draft.editingID && $0.platform == draft.platform && $0.url == canonical }) else {
+            throw AppFailure.message(L10n.text("Dieser Account ist bereits hinzugefügt."))
         }
         let label = draft.label.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard label.count <= 80 else { throw AppFailure.message("Die Bezeichnung darf höchstens 80 Zeichen enthalten.") }
+        guard !isStatic || !label.isEmpty else { throw AppFailure.message(L10n.text("Bitte einen Namen eingeben.")) }
+        guard label.count <= 80 else { throw AppFailure.message(L10n.text("Die Bezeichnung darf höchstens 80 Zeichen enthalten.")) }
         let previousAccounts = accounts
         if let id = draft.editingID, let index = accounts.firstIndex(where: { $0.id == id }) {
             // An identity change starts a new account, without reusing cookies
@@ -123,28 +140,37 @@ final class AppStore: ObservableObject {
             if accounts[index].url != canonical || accounts[index].platform != draft.platform {
                 let old = accounts[index]
                 isRemovingSession = true
-                do { try await engine.logout(old, sessionDirectory: sessionDirectory) }
+                do { if !old.isStatic { try await engine.logout(old, sessionDirectory: sessionDirectory) } }
                 catch { isRemovingSession = false; throw error }
                 isRemovingSession = false
                 guard let current = accounts.firstIndex(where: { $0.id == id }) else {
-                    throw AppFailure.message("Der Account ist nicht mehr vorhanden.")
+                    throw AppFailure.message(L10n.text("Der Account ist nicht mehr vorhanden."))
                 }
                 var replacement = SocialAccount(platform: draft.platform, url: canonical, label: label)
                 replacement.enabled = old.enabled
+                if let fixedCount { setStaticValue(fixedCount, on: &replacement) }
                 accounts[current] = replacement
             } else {
                 accounts[index].label = label
+                if let fixedCount { setStaticValue(fixedCount, on: &accounts[index]) }
             }
         } else {
-            guard accounts.count < 20 else { throw AppFailure.message("Du kannst bis zu 20 Accounts hinzufügen.") }
-            accounts.append(SocialAccount(platform: draft.platform, url: canonical, label: label))
+            guard accounts.count < 20 else { throw AppFailure.message(L10n.text("Du kannst bis zu 20 Accounts hinzufügen.")) }
+            var account = SocialAccount(platform: draft.platform, url: canonical, label: label)
+            if let fixedCount { setStaticValue(fixedCount, on: &account) }
+            accounts.append(account)
         }
         guard persist() else {
             accounts = previousAccounts
-            throw AppFailure.message(storageIssue ?? "Der Account konnte nicht gespeichert werden.")
+            throw AppFailure.message(storageIssue ?? L10n.text("Der Account konnte nicht gespeichert werden."))
         }
-        updateBadge()
-        requestRefresh()
+        if !isStatic { requestRefresh() }
+    }
+
+    private func setStaticValue(_ count: Int, on account: inout SocialAccount) {
+        guard account.latest?.count != count else { return }
+        account.record(FetchedAudience(count: count, metric: .followers, approximate: false,
+            status: .available, reason: nil, date: Date(), source: "manual"))
     }
 
     func remove(_ account: SocialAccount) {
@@ -155,19 +181,18 @@ final class AppStore: ObservableObject {
             do {
                 // Also remove a session that may have been written just before
                 // an interrupted login confirmed completion to this process.
-                try await engine.logout(account, sessionDirectory: sessionDirectory)
+                if !account.isStatic { try await engine.logout(account, sessionDirectory: sessionDirectory) }
                 let previousAccounts = accounts
                 accounts.removeAll { $0.id == account.id }
                 if !persist() { accounts = previousAccounts }
-                updateBadge()
             } catch {
-                message = "Der Account wurde beibehalten, weil seine lokale Anmeldung nicht entfernt werden konnte. \(error.localizedDescription)"
+                message = L10n.text("Der Account wurde beibehalten, weil seine lokale Anmeldung nicht entfernt werden konnte. %@", AppFailure.description(for: error))
             }
         }
     }
 
     func forgetSession(_ account: SocialAccount) {
-        guard !isBusy, !persistenceBlocked else { return }
+        guard !account.isStatic, !isBusy, !persistenceBlocked else { return }
         isRemovingSession = true
         Task {
             defer { isRemovingSession = false }
@@ -177,48 +202,59 @@ final class AppStore: ObservableObject {
                     accounts[index].useSession = false
                     persist()
                 }
-            } catch { message = error.localizedDescription }
+            } catch { message = AppFailure.description(for: error) }
         }
     }
 
     func requestRefresh() {
         guard !isBusy, !persistenceBlocked, !shuttingDown else { return }
-        let selected = enabledAccounts
+        let selected = fetchableAccounts
         guard !selected.isEmpty else { return }
         isRefreshing = true
         refreshTask = Task { [weak self] in
             guard let self else { return }
+            var failedToSave = false
             defer {
                 self.isRefreshing = false
                 self.refreshingAccountID = nil
                 self.refreshTask = nil
                 self.lastRefreshFinishedAt = Date()
                 self.nextRefreshAt = Date().addingTimeInterval(self.refreshInterval)
-                self.persist()
-                self.updateBadge()
+                if !failedToSave { self.persist() }
             }
             for account in selected {
                 guard !Task.isCancelled, !self.shuttingDown else { break }
                 self.refreshingAccountID = account.id
+                let previous = self.accounts.first(where: { $0.id == account.id })
+                let result: FetchedAudience
                 do {
-                    let result = try await self.engine.fetch(account, sessionDirectory: self.sessionDirectory)
-                    guard !Task.isCancelled, let index = self.accounts.firstIndex(where: { $0.id == account.id }) else { continue }
-                    self.accounts[index].record(result)
+                    result = try await self.engine.fetch(account, sessionDirectory: self.sessionDirectory)
+                    guard !Task.isCancelled, !self.shuttingDown else { break }
                 } catch {
-                    guard !Task.isCancelled, let index = self.accounts.firstIndex(where: { $0.id == account.id }) else { continue }
-                    self.accounts[index].lastAttemptAt = Date()
-                    self.accounts[index].lastStatus = .extractionError
-                    self.accounts[index].lastReason = error.localizedDescription
-                    self.accounts[index].lastAttemptProducedCount = false
+                    guard !Task.isCancelled, !self.shuttingDown else { break }
+                    result = FetchedAudience(count: nil, metric: account.platform.metric, approximate: nil,
+                        status: .extractionError, reason: "engine_error", date: Date(), source: nil)
                 }
-                self.persist()
-                self.updateBadge()
+                guard let index = self.accounts.firstIndex(where: { $0.id == account.id }) else { continue }
+                let completedAt = Date()
+                self.accounts[index].record(result, attemptedAt: completedAt)
+                let attempt = FetchAttempt(accountID: account.id, attemptedAt: completedAt,
+                    interval: self.refreshInterval, count: result.count, metric: result.metric,
+                    approximate: result.approximate, status: result.status, reason: result.reason,
+                    source: result.source, measuredAt: result.count == nil ? nil : result.date)
+                // The observation and account state commit together before the
+                // next account starts. Never claim an unsaved measurement.
+                guard self.persist(attempt: attempt) else {
+                    if let previous { self.accounts[index] = previous }
+                    failedToSave = true
+                    break
+                }
             }
         }
     }
 
     func beginLogin(_ account: SocialAccount) {
-        guard !isBusy, !persistenceBlocked, !shuttingDown else { return }
+        guard !account.isStatic, !isBusy, !persistenceBlocked, !shuttingDown else { return }
         loginFlow = LoginFlow(accountID: account.id, accountName: account.displayName)
         loginTask = Task { [weak self] in
             guard let self else { return }
@@ -235,7 +271,7 @@ final class AppStore: ObservableObject {
                 }
             } catch {
                 if !Task.isCancelled && self.loginFlow != nil && !self.shuttingDown {
-                    self.message = error.localizedDescription
+                    self.message = AppFailure.description(for: error)
                 }
             }
             self.loginFlow = nil
@@ -268,66 +304,55 @@ final class AppStore: ObservableObject {
     func openDataFolder() { NSWorkspace.shared.open(supportDirectory) }
 
     func accountDetail(_ account: SocialAccount) -> String {
-        if refreshingAccountID == account.id { return "Wird aktualisiert …" }
-        if !account.enabled { return "Pausiert" }
+        if refreshingAccountID == account.id { return L10n.text("Wird aktualisiert …") }
+        if !account.enabled { return L10n.text("Pausiert") }
+        if account.isStatic { return L10n.text("Fester Wert") }
+        if account.lastStatus == .unavailable && account.lastReason == "not_exposed" { return L10n.text("Keine öffentliche Zahl") }
         if account.lastStatus == .extractionError {
-            if account.lastReason == "network_or_parser_error" { return "Netzwerk- oder Lesefehler" }
-            if account.lastReason == "timeout" { return "Zeitüberschreitung" }
-            if account.lastReason == "browser_unavailable" { return "Browser nicht verfügbar" }
+            if account.lastReason == "network_or_parser_error" { return L10n.text("Netzwerk- oder Lesefehler") }
+            if account.lastReason == "browser_capture_failed" { return L10n.text("Seite nicht vollständig lesbar") }
+            if account.lastReason == "timeout" { return L10n.text("Zeitüberschreitung") }
+            if account.lastReason == "browser_unavailable" { return L10n.text("Browser nicht verfügbar") }
         }
         if let status = account.lastStatus, [.loginRequired, .blocked, .extractionError, .unsupported, .unavailable].contains(status) {
             return status.label
         }
         if let latest = account.latest {
-            if account.isStale(interval: refreshInterval) { return "Letzter bekannter Stand" }
-            return "Aktualisiert \(DisplayFormat.relative(latest.date))"
+            if account.isStale(interval: refreshInterval) { return L10n.text("Letzter bekannter Stand") }
+            return L10n.text("Aktualisiert %@", DisplayFormat.relative(latest.date))
         }
-        return "Noch keine Messung"
+        return L10n.text("Noch keine Messung")
     }
 
     private func load() {
         do {
             let saved = try persistence.load()
+            L10n.language = saved.language ?? .system
+            language = saved.language ?? .system
             accounts = saved.accounts
             refreshInterval = saved.refreshInterval
-            showDockBadge = saved.showDockBadge
+            legacyShowDockBadge = saved.showDockBadge
             lastRefreshFinishedAt = saved.lastRefreshFinishedAt
             nextRefreshAt = saved.lastRefreshFinishedAt?.addingTimeInterval(refreshInterval)
         } catch {
             persistenceBlocked = true
-            storageIssue = "Die gespeicherten Daten konnten nicht geöffnet werden. state.json bleibt unverändert. Bitte den Datenordner prüfen und die App neu starten."
+            storageIssue = L10n.text("Die gespeicherten Daten konnten nicht geöffnet werden. Vorhandene Dateien bleiben unverändert. Bitte den Datenordner prüfen und die App neu starten.")
         }
     }
 
     @discardableResult
-    private func persist() -> Bool {
+    private func persist(attempt: FetchAttempt? = nil) -> Bool {
         guard !persistenceBlocked else { return false }
         do {
             let saved = SavedState(accounts: accounts, refreshInterval: refreshInterval,
-                                   showDockBadge: showDockBadge, lastRefreshFinishedAt: lastRefreshFinishedAt)
-            try persistence.save(saved)
+                                   showDockBadge: legacyShowDockBadge, lastRefreshFinishedAt: lastRefreshFinishedAt,
+                                   language: language)
+            try persistence.save(saved, attempt: attempt)
             storageIssue = nil
             return true
         } catch {
-            storageIssue = "Änderungen konnten nicht dauerhaft gespeichert werden. Bitte freien Speicherplatz und Zugriffsrechte im Datenordner prüfen."
+            storageIssue = L10n.text("Änderungen konnten nicht dauerhaft gespeichert werden. Bitte freien Speicherplatz und Zugriffsrechte im Datenordner prüfen.")
             return false
         }
-    }
-
-    private func updateBadge() {
-        guard let app = NSApp else { return }
-        guard showDockBadge, !enabledAccounts.isEmpty else {
-            app.dockTile.badgeLabel = nil
-            return
-        }
-        guard let total else {
-            app.dockTile.badgeLabel = "?"
-            app.dockTile.display()
-            return
-        }
-        let prefix = totalHasUncertainPrecision ? "≈" : ""
-        let suffix = staleCount > 0 || measuredCount < enabledAccounts.count ? "·" : ""
-        app.dockTile.badgeLabel = prefix + DisplayFormat.dockCount(total) + suffix
-        app.dockTile.display()
     }
 }

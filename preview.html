@@ -8,23 +8,24 @@
   <style>
     :root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:dark;--text:#f7f5ff;--muted:#b6b2c7;--soft:#918da6;--surface:rgba(35,33,50,.74);--card:rgba(255,255,255,.045);--hover:rgba(255,255,255,.075);--line:rgba(255,255,255,.105);--input:rgba(15,14,25,.34);--accent:#cabdff;--accentbg:rgba(172,148,255,.15);--green:#94d8c0;--shadow:0 35px 100px rgba(5,6,18,.4),inset 0 1px 0 rgba(255,255,255,.12);--back:#161826;--dialog:#2b283c}
     *{box-sizing:border-box}button,input,select{font:inherit}button{cursor:pointer}button,input,select,a{-webkit-tap-highlight-color:transparent}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:4px}button{color:inherit}button:disabled{cursor:default;opacity:.5}body{margin:0;min-height:100vh;background:var(--back);color:var(--text);font-size:13px;line-height:1.5;overflow-x:hidden}body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(ellipse at 23% 29%,rgba(116,96,173,.4),transparent 48%),radial-gradient(ellipse at 82% 70%,rgba(54,119,124,.24),transparent 48%),linear-gradient(135deg,#25273d 0%,#151724 52%,#202c36 100%)}body::after{content:"";position:fixed;width:950px;height:950px;border-radius:50%;left:calc(50% - 900px);top:280px;border:1px solid rgba(202,193,255,.06);box-shadow:0 0 0 100px rgba(202,193,255,.016),0 0 0 200px rgba(202,193,255,.012);z-index:-1;pointer-events:none}body.light{color-scheme:light;--text:#252338;--muted:#686476;--soft:#777384;--surface:rgba(247,245,255,.77);--card:rgba(255,255,255,.46);--hover:rgba(255,255,255,.72);--line:rgba(52,40,79,.105);--input:rgba(255,255,255,.7);--accent:#6e51bc;--accentbg:rgba(131,102,206,.1);--green:#267b65;--shadow:0 32px 100px rgba(47,39,80,.15),inset 0 1px 0 rgba(255,255,255,.9);--back:#e6e3ee;--dialog:#f1edf7}body.light::before{background:radial-gradient(ellipse at 23% 29%,rgba(180,159,222,.55),transparent 48%),radial-gradient(ellipse at 82% 70%,rgba(152,202,197,.45),transparent 48%),linear-gradient(135deg,#e9e4f3 0%,#e1e3ed 52%,#dbe9e9 100%)}
-    .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:27px 20px 23px;gap:18px}.preview-label{display:inline-flex;align-items:center;gap:7px;font-size:10px;font-weight:600;letter-spacing:.07em;color:var(--muted);text-transform:uppercase;background:rgba(127,121,153,.09);border:1px solid var(--line);padding:6px 10px;border-radius:30px}.preview-label svg{width:12px;height:12px}.window{width:min(640px,100%);background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);backdrop-filter:blur(46px) saturate(145%);-webkit-backdrop-filter:blur(46px) saturate(145%);overflow:hidden;position:relative}.window::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 10% 0%,rgba(185,163,255,.055),transparent 48%),radial-gradient(ellipse at 100% 100%,rgba(140,222,209,.035),transparent 45%)}.header{display:flex;align-items:center;justify-content:space-between;padding:22px 26px 0;position:relative}.brand{display:flex;align-items:center;gap:10px}.mark{height:31px;width:31px;background:linear-gradient(145deg,#c3adff,#b7c8f2 62%,#a7d9d0);border-radius:10px;display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 7px rgba(0,0,0,.15)}.mark svg{width:22px;height:22px;color:#4a3e70}.brand-title{font-size:13px;font-weight:650;letter-spacing:-.2px}.brand-subtitle{font-size:10px;color:var(--muted);margin-top:0}.header-tools{display:flex;gap:7px}.icon-button{border:1px solid transparent;background:transparent;border-radius:9px;padding:7px;display:grid;place-items:center;position:relative}.icon-button:hover{background:var(--hover);border-color:var(--line)}.icon-button.active{background:var(--accentbg);color:var(--accent)}svg{width:17px;height:17px;display:block;stroke-width:1.65}.content{position:relative;padding:27px 26px 24px}.hero{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:24px}.eyebrow{color:var(--muted);font-size:12px;margin-bottom:1px}.total{font-size:64px;line-height:1.12;font-weight:550;letter-spacing:-3px;font-variant-numeric:tabular-nums;margin:0 0 7px}.sum-note{font-size:10px;color:var(--soft);margin:0}.hero-glyph{width:110px;height:110px;position:relative;flex-shrink:0;display:grid;place-items:center;margin-right:7px}.hero-glyph .ring{position:absolute;border:1px solid rgba(183,163,242,.18);border-radius:50%;width:106px;height:106px}.hero-glyph .ring:nth-child(2){width:83px;height:83px;border-color:rgba(183,163,242,.26)}.hero-glyph .ring:nth-child(3){width:59px;height:59px;border-color:rgba(183,163,242,.38);background:radial-gradient(circle,rgba(183,163,242,.08),transparent)}.hero-glyph svg{width:28px;height:28px;color:var(--accent);stroke-width:1.3}.orbit-dot{width:7px;height:7px;border-radius:50%;background:#bba7eb;box-shadow:0 0 15px #bba7eb44;position:absolute;top:25px;right:9px;border:1px solid rgba(255,255,255,.35)}.section-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px}.section-heading h2{font-size:12px;font-weight:600;margin:0}.section-heading span{font-size:10px;color:var(--soft)}.account-list{border:1px solid var(--line);border-radius:15px;background:var(--card);overflow:hidden}.account-row{display:flex;align-items:center;gap:13px;padding:14px 15px;min-height:67px}.account-row+.account-row{border-top:1px solid var(--line)}.platform-icon{flex-shrink:0;width:35px;height:35px;border-radius:11px;display:grid;place-items:center;border:1px solid var(--line);font-weight:700;font-size:14px;background:rgba(255,255,255,.025)}.platform-icon.instagram{color:#e5a4bc;background:rgba(228,144,181,.08)}.platform-icon.tiktok{color:#98cfd2;background:rgba(120,208,211,.06)}.platform-icon.linkedin{color:#8eb8e2;background:rgba(117,173,226,.07)}.platform-icon.youtube{color:#e8a2a6;background:rgba(231,140,148,.065)}.platform-icon.github{color:#c4bddb;background:rgba(203,192,226,.065)}.platform-icon.x,.platform-icon.threads{color:var(--muted)}.platform-icon.twitch{color:#c8a1ee}.platform-icon.telegram{color:#8dcde5}.platform-icon svg{width:18px;height:18px}.account-copy{min-width:0;flex:1}.platform-name{font-size:12px;font-weight:580;line-height:1.4}.handle{font-size:10px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}.account-value{text-align:right;white-space:nowrap}.account-count{font-size:19px;line-height:1.3;font-weight:540;letter-spacing:-.35px;font-variant-numeric:tabular-nums}.account-status{display:flex;align-items:center;justify-content:flex-end;gap:4px;color:var(--soft);font-size:9px;margin-top:1px}.status-dot{width:4px;height:4px;border-radius:50%;background:var(--green);display:inline-block}.status-dot.pending{background:var(--soft)}.footer{padding:15px 26px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;position:relative}.footer-copy{font-size:10px;color:var(--muted)}.footer-sub{display:block;font-size:9px;color:var(--soft);margin-top:1px}.button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);padding:8px 12px;font-size:11px;font-weight:550;white-space:nowrap}.button:hover{background:var(--hover)}.button svg{width:13px;height:13px}.button.primary{border-color:rgba(183,163,242,.25);background:var(--accentbg);color:var(--accent)}.button.primary:hover{filter:brightness(1.13)}.button.danger{color:#e3a3aa}.dock{height:74px;display:flex;align-items:center;justify-content:center;gap:13px;padding:9px 15px 9px 11px;background:rgba(127,121,153,.12);border:1px solid var(--line);border-radius:21px;backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);box-shadow:0 15px 40px rgba(0,0,0,.07)}.dock-app{position:relative;border:0;border-radius:14px;padding:0;background:none}.dock-app .mark{height:49px;width:49px;border-radius:14px}.dock-app .mark svg{width:34px;height:34px}.dock-app::after{content:"";position:absolute;bottom:-7px;left:23px;height:3px;width:3px;background:var(--muted);border-radius:50%}.dock-badge{position:absolute;top:-5px;right:-8px;color:#fff;background:#a75468;border:1.5px solid rgba(230,214,224,.65);border-radius:20px;padding:0 5px;line-height:15px;font-size:9px;font-weight:650;min-width:21px}.dock-copy{border-left:1px solid var(--line);padding-left:13px;font-size:10px;color:var(--muted);line-height:1.7}.dock-copy span{display:block;font-size:9px;color:var(--soft)}.settings-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:23px}.settings-header h1{font-size:24px;letter-spacing:-.7px;font-weight:570;margin:0}.settings-header p{color:var(--muted);font-size:11px;margin:5px 0 0}.settings-heading{font-size:11px;color:var(--muted);font-weight:600;margin:21px 0 9px}.setting-row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 15px}.setting-row+.setting-row{border-top:1px solid var(--line)}.setting-label{font-size:12px}.setting-help{font-size:10px;color:var(--soft);margin-top:2px}.setting-select{border:1px solid var(--line);background:var(--input);color:var(--text);border-radius:7px;padding:5px 8px;font-size:11px;max-width:180px}.toggle{position:relative;display:inline-flex;flex-shrink:0;width:29px;height:17px}.toggle input{position:absolute;opacity:0;height:0;width:0}.toggle-track{position:absolute;inset:0;background:rgba(127,122,146,.27);border:1px solid var(--line);border-radius:30px;cursor:pointer;transition:background .15s}.toggle-track::after{content:"";width:11px;height:11px;position:absolute;left:2px;top:2px;background:#e4e1ed;border-radius:50%;box-shadow:0 1px 3px #0003;transition:transform .15s}.toggle input:checked+.toggle-track{background:#9c87d1;border-color:#b39ee8}.toggle input:checked+.toggle-track::after{transform:translateX(12px);background:#fff}.toggle input:focus-visible+.toggle-track{outline:3px solid var(--accent);outline-offset:4px}.settings-account{gap:10px;padding:10px 12px;min-height:60px}.settings-account .platform-icon{height:30px;width:30px;border-radius:9px}.settings-account .icon-button{padding:5px}.settings-account .icon-button svg{width:14px;height:14px}.settings-actions{display:flex;align-items:center;gap:5px}.account-disabled{opacity:.5}.link-button{border:0;background:transparent;padding:0;color:var(--accent);font-size:10px;text-decoration:underline;text-underline-offset:3px}.preview-notice{color:var(--soft);font-size:10px;line-height:1.7;margin:19px 0 0}.empty{padding:35px 20px;text-align:center;color:var(--muted)}.empty svg{height:30px;width:30px;margin:0 auto 13px;color:var(--accent)}.empty h3{font-size:14px;font-weight:580;color:var(--text);margin:0 0 6px}.empty p{font-size:11px;margin:0 auto 16px;max-width:280px}.empty .button{margin:auto}dialog{width:min(430px,calc(100% - 32px));color:var(--text);background:var(--dialog);border:1px solid var(--line);border-radius:20px;padding:25px;box-shadow:0 25px 100px rgba(0,0,0,.4)}dialog::backdrop{background:rgba(12,12,24,.45);backdrop-filter:blur(8px)}dialog h2{margin:0 0 6px;font-size:21px;letter-spacing:-.5px;font-weight:570}dialog p{font-size:11px;color:var(--muted);margin:0 0 22px}form label.field-label{display:block;font-size:11px;font-weight:550;margin:15px 0 7px}form input[type=url],form select{width:100%;background:var(--input);border:1px solid var(--line);border-radius:8px;padding:9px 11px;color:var(--text);font-size:12px}form input::placeholder{color:var(--soft)}.form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}.form-error{color:#e5a3ad;font-size:11px;line-height:1.5;min-height:17px;margin-top:10px}.form-note{font-size:10px;color:var(--soft);margin-top:9px}.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:var(--dialog);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px 16px;font-size:11px;box-shadow:0 12px 40px #0003;transition:opacity .2s,transform .2s;z-index:100;max-width:calc(100% - 40px);text-align:center}.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}[hidden]{display:none!important}.muted{color:var(--muted)}
-    @media(max-width:580px){.stage{justify-content:flex-start;padding:20px 12px;gap:15px}.window{border-radius:20px}.header{padding:19px 20px 0}.content{padding:24px 20px 20px}.footer{padding:14px 20px}.hero{gap:8px;margin-bottom:22px}.total{font-size:55px}.hero-glyph{transform:scale(.8);width:80px;margin-right:-5px}.sum-note{max-width:230px;line-height:1.6}.account-row{padding:12px;gap:11px}.handle{max-width:155px}.account-count{font-size:18px}.settings-account{padding:10px;gap:8px}.settings-account .handle{max-width:130px}.settings-actions{gap:1px}.settings-header h1{font-size:22px}}@media(max-width:380px){.hero-glyph{display:none}.footer-copy{max-width:160px}.settings-account .platform-icon{display:none}.handle{max-width:135px}.account-count{font-size:17px}}@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}@media(prefers-reduced-transparency:reduce){.window{background:var(--dialog);backdrop-filter:none}.dock{background:var(--dialog)}}
+    .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:27px 20px 23px;gap:18px}.preview-label{display:inline-flex;align-items:center;gap:7px;font-size:10px;font-weight:600;letter-spacing:.07em;color:var(--muted);text-transform:uppercase;background:rgba(127,121,153,.09);border:1px solid var(--line);padding:6px 10px;border-radius:30px}.preview-label svg{width:12px;height:12px}.window{width:min(640px,100%);background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);backdrop-filter:blur(46px) saturate(145%);-webkit-backdrop-filter:blur(46px) saturate(145%);overflow:hidden;position:relative}.window::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 10% 0%,rgba(185,163,255,.055),transparent 48%),radial-gradient(ellipse at 100% 100%,rgba(140,222,209,.035),transparent 45%)}.header{display:flex;align-items:center;justify-content:space-between;padding:22px 26px 0;position:relative}.brand{display:flex;align-items:center;gap:10px}.mark{height:31px;width:31px;background:linear-gradient(145deg,#c3adff,#b7c8f2 62%,#a7d9d0);border-radius:10px;display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 7px rgba(0,0,0,.15)}.mark svg{width:22px;height:22px;color:#4a3e70}.brand-title{font-size:13px;font-weight:650;letter-spacing:-.2px}.brand-subtitle{font-size:10px;color:var(--muted);margin-top:0}.header-tools{display:flex;gap:7px}.icon-button{border:1px solid transparent;background:transparent;border-radius:9px;padding:7px;display:grid;place-items:center;position:relative}.icon-button:hover{background:var(--hover);border-color:var(--line)}.icon-button.active{background:var(--accentbg);color:var(--accent)}svg{width:17px;height:17px;display:block;stroke-width:1.65}.content{position:relative;padding:27px 26px 24px}.hero{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:24px}.eyebrow{color:var(--muted);font-size:12px;margin-bottom:1px}.total{font-size:64px;line-height:1.12;font-weight:550;letter-spacing:-3px;font-variant-numeric:tabular-nums;margin:0 0 7px}.hero-glyph{width:110px;height:110px;position:relative;flex-shrink:0;display:grid;place-items:center;margin-right:7px}.hero-glyph .ring{position:absolute;border:1px solid rgba(183,163,242,.18);border-radius:50%;width:106px;height:106px}.hero-glyph .ring:nth-child(2){width:83px;height:83px;border-color:rgba(183,163,242,.26)}.hero-glyph .ring:nth-child(3){width:59px;height:59px;border-color:rgba(183,163,242,.38);background:radial-gradient(circle,rgba(183,163,242,.08),transparent)}.hero-glyph svg{width:28px;height:28px;color:var(--accent);stroke-width:1.3}.orbit-dot{width:7px;height:7px;border-radius:50%;background:#bba7eb;box-shadow:0 0 15px #bba7eb44;position:absolute;top:25px;right:9px;border:1px solid rgba(255,255,255,.35)}.section-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px}.section-heading h2{font-size:12px;font-weight:600;margin:0}.section-heading span{font-size:10px;color:var(--soft)}.account-list{border:1px solid var(--line);border-radius:15px;background:var(--card);overflow:hidden}.account-row{display:flex;align-items:center;gap:13px;padding:14px 15px;min-height:67px}.account-row+.account-row{border-top:1px solid var(--line)}.platform-icon{flex-shrink:0;width:35px;height:35px;border-radius:11px;display:grid;place-items:center;border:1px solid var(--line);font-weight:700;font-size:14px;background:rgba(255,255,255,.025)}.platform-icon{overflow:hidden}.platform-icon img{width:64%;height:64%;object-fit:contain}.platform-icon.tiktok img{width:100%;height:100%}.platform-icon.monochrome img{filter:brightness(0) invert(1)}body.light .platform-icon.monochrome img{filter:brightness(0)}.platform-icon.static{color:var(--accent);background:var(--accentbg)}.platform-icon.tiktok{background:#000;border-color:#25f4ee2e}.platform-icon.linkedin{background:#0a66c21a;border-color:#0a66c22e}.platform-icon.youtube{background:#ff00331a;border-color:#ff00332e}.platform-icon.twitch{background:#9146ff1a;border-color:#9146ff2e}.platform-icon.telegram{background:#2aabee1a;border-color:#2aabee2e}.account-copy{min-width:0;flex:1}.platform-name{font-size:12px;font-weight:580;line-height:1.4}.handle{font-size:10px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}.account-value{text-align:right;white-space:nowrap}.account-count{font-size:19px;line-height:1.3;font-weight:540;letter-spacing:-.35px;font-variant-numeric:tabular-nums}.account-status{display:flex;align-items:center;justify-content:flex-end;gap:4px;color:var(--soft);font-size:9px;margin-top:1px}.status-dot{width:4px;height:4px;border-radius:50%;background:var(--green);display:inline-block}.status-dot.pending{background:var(--soft)}.footer{padding:15px 26px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;position:relative}.footer-copy{font-size:10px;color:var(--muted)}.footer-sub{display:block;font-size:9px;color:var(--soft);margin-top:1px}.button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);padding:8px 12px;font-size:11px;font-weight:550;white-space:nowrap}.button:hover{background:var(--hover)}.button svg{width:13px;height:13px}.button.primary{border-color:rgba(183,163,242,.25);background:var(--accentbg);color:var(--accent)}.button.primary:hover{filter:brightness(1.13)}.button.danger{color:#e3a3aa}.settings-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:23px}.settings-header h1{font-size:24px;letter-spacing:-.7px;font-weight:570;margin:0}.settings-header p{color:var(--muted);font-size:11px;margin:5px 0 0}.settings-heading{font-size:11px;color:var(--muted);font-weight:600;margin:21px 0 9px}.setting-row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 15px}.setting-row+.setting-row{border-top:1px solid var(--line)}.setting-label{font-size:12px}.setting-help{font-size:10px;color:var(--soft);margin-top:2px}.setting-select{border:1px solid var(--line);background:var(--input);color:var(--text);border-radius:7px;padding:5px 8px;font-size:11px;max-width:180px}.toggle{position:relative;display:inline-flex;flex-shrink:0;width:29px;height:17px}.toggle input{position:absolute;opacity:0;height:0;width:0}.toggle-track{position:absolute;inset:0;background:rgba(127,122,146,.27);border:1px solid var(--line);border-radius:30px;cursor:pointer;transition:background .15s}.toggle-track::after{content:"";width:11px;height:11px;position:absolute;left:2px;top:2px;background:#e4e1ed;border-radius:50%;box-shadow:0 1px 3px #0003;transition:transform .15s}.toggle input:checked+.toggle-track{background:#9c87d1;border-color:#b39ee8}.toggle input:checked+.toggle-track::after{transform:translateX(12px);background:#fff}.toggle input:focus-visible+.toggle-track{outline:3px solid var(--accent);outline-offset:4px}.settings-account{gap:10px;padding:10px 12px;min-height:60px}.settings-account .platform-icon{height:30px;width:30px;border-radius:9px}.settings-account .icon-button{padding:5px}.settings-account .icon-button svg{width:14px;height:14px}.settings-actions{display:flex;align-items:center;gap:5px}.account-disabled{opacity:.5}.link-button{border:0;background:transparent;padding:0;color:var(--accent);font-size:10px;text-decoration:underline;text-underline-offset:3px}.preview-notice{color:var(--soft);font-size:10px;line-height:1.7;margin:19px 0 0}.empty{padding:35px 20px;text-align:center;color:var(--muted)}.empty svg{height:30px;width:30px;margin:0 auto 13px;color:var(--accent)}.empty h3{font-size:14px;font-weight:580;color:var(--text);margin:0 0 6px}.empty p{font-size:11px;margin:0 auto 16px;max-width:280px}.empty .button{margin:auto}dialog{width:min(430px,calc(100% - 32px));color:var(--text);background:var(--dialog);border:1px solid var(--line);border-radius:20px;padding:25px;box-shadow:0 25px 100px rgba(0,0,0,.4)}dialog::backdrop{background:rgba(12,12,24,.45);backdrop-filter:blur(8px)}dialog h2{margin:0 0 6px;font-size:21px;letter-spacing:-.5px;font-weight:570}dialog p{font-size:11px;color:var(--muted);margin:0 0 22px}form label.field-label{display:block;font-size:11px;font-weight:550;margin:15px 0 7px}form input[type=text],form select{width:100%;background:var(--input);border:1px solid var(--line);border-radius:8px;padding:9px 11px;color:var(--text);font-size:12px}form input::placeholder{color:var(--soft)}.form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}.form-error{color:#e5a3ad;font-size:11px;line-height:1.5;min-height:17px;margin-top:10px}.form-note{font-size:10px;color:var(--soft);margin-top:9px}.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:var(--dialog);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px 16px;font-size:11px;box-shadow:0 12px 40px #0003;transition:opacity .2s,transform .2s;z-index:100;max-width:calc(100% - 40px);text-align:center}.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}[hidden]{display:none!important}.muted{color:var(--muted)}
+    .menu-bar{position:sticky;top:0;z-index:20;min-height:34px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 max(20px,calc((100vw - 640px)/2));background:rgba(66,62,82,.46);border-bottom:1px solid var(--line);backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px)}.menu-bar-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:600;color:var(--muted)}.menu-bar-item{display:inline-flex;flex-shrink:0;align-items:center;gap:7px;min-height:33px;padding:4px 11px;border:0;border-radius:5px;background:transparent;font-size:13px;font-weight:550;font-variant-numeric:tabular-nums;white-space:nowrap}.menu-bar-item:hover,.menu-bar-item[aria-expanded="true"]{background:var(--hover)}.menu-bar-item svg{width:14px;height:14px;color:var(--text)}.stage{justify-content:flex-start;min-height:calc(100vh - 34px);padding-top:22px}.popover-shell{position:relative;width:min(640px,100%)}.popover-shell::before{content:"";position:absolute;top:-7px;right:34px;width:14px;height:14px;transform:rotate(45deg);background:var(--surface);border-top:1px solid var(--line);border-left:1px solid var(--line);z-index:1}.window{width:100%}.closed-hint{margin:52px 0;max-width:300px;text-align:center;color:var(--muted);font-size:12px}body.light .menu-bar{background:rgba(247,245,255,.7)}
+    @media(max-width:580px){.stage{justify-content:flex-start;padding:20px 12px;gap:15px}.window{border-radius:20px}.header{padding:19px 20px 0}.content{padding:24px 20px 20px}.footer{padding:14px 20px}.hero{gap:8px;margin-bottom:22px}.total{font-size:55px}.hero-glyph{transform:scale(.8);width:80px;margin-right:-5px}.account-row{padding:12px;gap:11px}.handle{max-width:155px}.account-count{font-size:18px}.settings-account{padding:10px;gap:8px}.settings-account .handle{max-width:130px}.settings-actions{gap:1px}.settings-header h1{font-size:22px}}@media(max-width:380px){.hero-glyph{display:none}.footer-copy{max-width:160px}.settings-account .platform-icon{display:none}.handle{max-width:135px}.account-count{font-size:17px}}@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}@media(prefers-reduced-transparency:reduce){.window{background:var(--dialog);backdrop-filter:none}.menu-bar{background:var(--dialog);backdrop-filter:none}}
   </style>
 </head>
 <body>
   <!-- Standalone design preview only. The live native application lives in Sources/CloutDock. -->
   <!-- No network calls, tracking, credentials, or real account metrics are used by this file. -->
+  <div class="menu-bar" aria-label="Menüleisten-Vorschau"><span class="menu-bar-name">Menüleiste · Vorschau</span><button id="menu-bar-item" class="menu-bar-item" aria-label="CloutDock öffnen" aria-controls="preview-popover" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v2" stroke-linecap="round"/></svg><span id="menu-bar-total">25.482</span></button></div>
   <div class="stage">
-    <div class="preview-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m9 3-1.5 5.5L2 10l5.5 1.5L9 17l1.5-5.5L16 10l-5.5-1.5L9 3Z"/><path d="m18 13-1 3-3 1 3 1 1 3 1-3 3-1-3-1-1-3Z"/></svg>Designvorschau · Beispieldaten</div>
-    <main class="window" aria-label="CloutDock Designvorschau">
+    <div id="preview-popover-shell" class="popover-shell"><main id="preview-popover" class="window" aria-label="CloutDock Designvorschau">
       <header class="header">
         <div class="brand"><div class="mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor"><circle cx="16" cy="16" r="9.5" stroke-width="2"/><circle cx="16" cy="16" r="3" fill="currentColor" stroke="none"/><circle cx="24" cy="10" r="3" fill="#c4d4ed" stroke-width="1.7"/></svg></div><div><div class="brand-title">CloutDock</div><div class="brand-subtitle">Deine Accounts. Ein Überblick.</div></div></div>
         <div class="header-tools"><button id="theme-button" class="icon-button" aria-label="Helles Design verwenden" title="Design wechseln"></button><button id="settings-button" class="icon-button" aria-label="Einstellungen öffnen" aria-expanded="false" title="Einstellungen (⌘,)"></button></div>
       </header>
       <section id="overview" class="content" aria-label="Übersicht">
-        <div class="hero"><div><div class="eyebrow">Follower &amp; Abonnenten</div><h1 id="total" class="total" tabindex="-1">25.482</h1><p class="sum-note">Summe über Accounts · keine eindeutigen Personen</p></div><div class="hero-glyph" aria-hidden="true"><div class="ring"></div><div class="ring"></div><div class="ring"></div><span class="orbit-dot"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v2" stroke-linecap="round"/></svg></div></div>
-        <div class="section-heading"><h2>Deine Accounts</h2><span id="account-summary">5 Accounts mit Beispielwerten</span></div>
+        <div class="hero"><div><div class="eyebrow">Follower &amp; Abonnenten</div><h1 id="total" class="total" tabindex="-1">25.482</h1></div><div class="hero-glyph" aria-hidden="true"><div class="ring"></div><div class="ring"></div><div class="ring"></div><span class="orbit-dot"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v2" stroke-linecap="round"/></svg></div></div>
+        <div class="section-heading"><h2>Deine Accounts</h2><span id="account-summary">5 aktiv</span></div>
         <div id="accounts" class="account-list"></div>
       </section>
       <section id="settings" class="content" aria-label="Einstellungen" hidden>
@@ -32,19 +33,258 @@
         <div class="section-heading"><h2>Accounts</h2><button id="add-account" class="button primary"></button></div>
         <div id="settings-accounts" class="account-list"></div>
         <h2 class="settings-heading">Allgemein</h2>
-        <div class="account-list"><div class="setting-row"><div><label for="interval" class="setting-label">Aktualisierung</label><div class="setting-help">Automatische Abfragen in der nativen App.</div></div><select id="interval" class="setting-select"><option value="15">Alle 15 Minuten</option><option value="60">Jede Stunde</option><option value="360">Alle 6 Stunden</option><option value="1440">Einmal täglich</option></select></div><div class="setting-row"><div><label for="dock-toggle" class="setting-label">Gesamtzahl im Dock</label><div class="setting-help">Der aktuelle Stand direkt auf dem App-Icon.</div></div><label class="toggle"><input id="dock-toggle" type="checkbox" checked aria-label="Gesamtzahl im Dock anzeigen"><span class="toggle-track"></span></label></div></div>
-        <p class="preview-notice">Diese Vorschau verwendet ausschließlich Beispieldaten. Neue Accounts bleiben ohne Messwert. Einstellungen werden nur in diesem Browser gespeichert.</p>
+        <div class="account-list"><div class="setting-row"><div><label for="interval" class="setting-label">Aktualisierung</label><div class="setting-help">Automatische Abfragen in der nativen App.</div></div><select id="interval" class="setting-select"><option value="30">Alle 30 Minuten</option><option value="60">Jede Stunde</option><option value="360">Alle 6 Stunden</option><option value="1440">Einmal täglich</option></select></div><div class="setting-row"><label for="language" class="setting-label" data-i18n="Sprache">Sprache</label><select id="language" class="setting-select"><option value="system" data-i18n="Systemsprache">Systemsprache</option><option value="de">Deutsch</option><option value="en">English</option><option value="es">Español</option></select></div></div>
+        <p class="preview-notice">Diese Vorschau verwendet Beispieldaten und manuell eingetragene feste Werte. Neue Social-Media-Accounts bleiben ohne Messwert. Einstellungen werden nur in diesem Browser gespeichert.</p>
       </section>
-      <footer class="footer"><div class="footer-copy" id="footer-copy">Beispielstand · 18:20 Uhr<span class="footer-sub">Lokale App · powered by Fetchary</span></div><button id="refresh-button" class="button"></button><button id="restore-button" class="link-button" hidden>Beispieldaten laden</button></footer>
-    </main>
-    <div class="dock" aria-label="Dock-Vorschau"><button class="dock-app" id="dock-app" aria-label="CloutDock im Dock öffnen"><span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor"><circle cx="16" cy="16" r="9.5" stroke-width="2"/><circle cx="16" cy="16" r="3" fill="currentColor" stroke="none"/><circle cx="24" cy="10" r="3" fill="#c4d4ed" stroke-width="1.7"/></svg></span><span class="dock-badge" id="dock-badge">25,5k</span></button><div class="dock-copy">Ein Blick ins Dock.<span>Ein Klick zu deinen Accounts.</span></div></div>
+      <footer class="footer"><div class="footer-copy" id="footer-copy"><span data-i18n="Beispielstand · 18:20 Uhr">Beispielstand · 18:20 Uhr</span><span class="footer-sub" data-i18n="Lokale App · powered by Fetchary">Lokale App · powered by Fetchary</span></div><button id="refresh-button" class="button"></button><button id="restore-button" class="link-button" hidden>Beispieldaten laden</button></footer>
+    </main></div>
+    <div class="preview-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m9 3-1.5 5.5L2 10l5.5 1.5L9 17l1.5-5.5L16 10l-5.5-1.5L9 3Z"/><path d="m18 13-1 3-3 1 3 1 1 3 1-3 3-1-3-1-1-3Z"/></svg><span data-i18n="Designvorschau · Beispieldaten">Designvorschau · Beispieldaten</span></div>
+    <p id="closed-hint" class="closed-hint" hidden>Die Gesamtzahl bleibt oben sichtbar. Klicke sie an, um die Übersicht zu öffnen.</p>
   </div>
-  <dialog id="account-dialog" aria-labelledby="dialog-title"><form id="account-form"><h2 id="dialog-title">Account hinzufügen</h2><p>Wähle eine Plattform und füge deine Profil-URL ein.</p><label class="field-label" for="platform">Plattform</label><select id="platform" name="platform"><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="linkedin">LinkedIn</option><option value="youtube">YouTube</option><option value="github">GitHub</option><option value="x">X</option><option value="threads">Threads</option><option value="twitch">Twitch</option><option value="telegram">Telegram</option></select><label class="field-label" for="profile-url">Profil-URL</label><input id="profile-url" name="url" type="url" placeholder="https://www.instagram.com/deinname/" required autocomplete="off" maxlength="500"><div class="form-note">Profil oder Kanal eintragen – keine einzelnen Beiträge.</div><div id="form-error" class="form-error" role="alert"></div><div class="form-actions"><button id="cancel-form" type="button" class="button">Abbrechen</button><button type="submit" class="button primary">Speichern</button></div></form></dialog>
+  <dialog id="account-dialog" aria-labelledby="dialog-title"><form id="account-form" novalidate><h2 id="dialog-title">Account hinzufügen</h2><p id="account-intro">Wähle eine Plattform und gib deinen Benutzer- oder Kanalnamen ein.</p><label class="field-label" for="platform">Plattform</label><select id="platform" name="platform"><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="linkedin">LinkedIn</option><option value="youtube">YouTube</option><option value="github">GitHub</option><option value="x">X</option><option value="threads">Threads</option><option value="twitch">Twitch</option><option value="telegram">Telegram</option><option value="static" data-i18n="Statisch">Statisch</option></select><div id="profile-kind-field" hidden><label class="field-label" for="profile-kind">Profiltyp</label><select id="profile-kind" name="profileKind"></select></div><label id="profile-name-label" class="field-label" for="profile-name">Benutzer-/Kanalname</label><input id="profile-name" name="profileName" type="text" placeholder="deinname" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="100"><div id="profile-name-note" class="form-note">Optional mit @.</div><div id="static-value-field" hidden><label class="field-label" for="static-value" data-i18n="Fester Wert">Fester Wert</label><input id="static-value" name="staticValue" type="text" inputmode="numeric" placeholder="0" autocomplete="off" maxlength="16" value="0"></div><div id="form-error" class="form-error" role="alert"></div><div class="form-actions"><button id="cancel-form" type="button" class="button">Abbrechen</button><button type="submit" class="button primary">Speichern</button></div></form></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script>
     (() => {
       'use strict';
       const $ = id => document.getElementById(id);
+      const translations = {
+  "en": {
+    "CloutDock · Designvorschau": "CloutDock · Design preview",
+    "Menüleisten-Vorschau": "Menu bar preview",
+    "Menüleiste · Vorschau": "Menu bar · Preview",
+    "CloutDock öffnen": "Open CloutDock",
+    "CloutDock Designvorschau": "CloutDock design preview",
+    "Deine Accounts. Ein Überblick.": "Your accounts. One overview.",
+    "Helles Design verwenden": "Use light appearance",
+    "Dunkles Design verwenden": "Use dark appearance",
+    "Design wechseln": "Change appearance",
+    "Einstellungen öffnen": "Open settings",
+    "Einstellungen (⌘,)": "Settings (⌘,)",
+    "Übersicht": "Overview",
+    "Follower & Abonnenten": "Followers & subscribers",
+    "Deine Accounts": "Your accounts",
+    "{0} aktiv": "{0} active",
+    "Einstellungen": "Settings",
+    "Deine Accounts. So oft aktualisiert, wie du möchtest.": "Your accounts, refreshed as often as you choose.",
+    "Zurück zur Übersicht": "Back to overview",
+    "Accounts": "Accounts",
+    "Hinzufügen": "Add",
+    "Allgemein": "General",
+    "Aktualisierung": "Refresh",
+    "Automatische Abfragen in der nativen App.": "Automatic refreshes in the native app.",
+    "Alle 30 Minuten": "Every 30 minutes",
+    "Jede Stunde": "Every hour",
+    "Alle 6 Stunden": "Every 6 hours",
+    "Einmal täglich": "Once a day",
+    "Sprache": "Language",
+    "Systemsprache": "System language",
+    "Diese Vorschau verwendet Beispieldaten und manuell eingetragene feste Werte. Neue Social-Media-Accounts bleiben ohne Messwert. Einstellungen werden nur in diesem Browser gespeichert.": "This preview uses sample data and manually entered fixed values. New social media accounts have no measurements. Settings are saved only in this browser.",
+    "Beispielstand · 18:20 Uhr": "Sample data · 18:20",
+    "Lokale App · powered by Fetchary": "Local app · powered by Fetchary",
+    "Aktualisieren": "Refresh",
+    "Beispieldaten laden": "Load sample data",
+    "Designvorschau · Beispieldaten": "Design preview · Sample data",
+    "Die Gesamtzahl bleibt oben sichtbar. Klicke sie an, um die Übersicht zu öffnen.": "The total stays visible above. Click it to open the overview.",
+    "Account hinzufügen": "Add account",
+    "Account bearbeiten": "Edit account",
+    "Wähle eine Plattform und gib deinen Benutzer- oder Kanalnamen ein.": "Choose a platform and enter your username or channel name.",
+    "Plattform": "Platform",
+    "Profiltyp": "Profile type",
+    "Benutzer-/Kanalname": "Username/channel name",
+    "deinname": "yourname",
+    "Optional mit @.": "With or without @.",
+    "Abbrechen": "Cancel",
+    "Speichern": "Save",
+    "Noch keine Messung": "No measurement yet",
+    "Beispielwert": "Sample value",
+    "Hier beginnt dein Überblick.": "Your overview starts here.",
+    "Trage deine Profile in den Einstellungen ein. Neue Accounts erhalten in dieser Vorschau keine Live-Werte.": "Add your profiles in settings. New accounts do not receive live values in this preview.",
+    "Accounts einstellen": "Set up accounts",
+    "{0} {1} bearbeiten": "Edit {0} {1}",
+    "{0} {1} entfernen": "Remove {0} {1}",
+    "{0} {1} in der Übersicht anzeigen": "Show {0} {1} in the overview",
+    "Bearbeiten": "Edit",
+    "Entfernen": "Remove",
+    "Noch keine Accounts": "No accounts yet",
+    "Füge dein erstes Profil hinzu.": "Add your first profile.",
+    "Account aus der Vorschau entfernt.": "Account removed from the preview.",
+    "CloutDock schließen · {0} · Beispieldaten": "Close CloutDock · {0} · Sample data",
+    "CloutDock öffnen · {0} · Beispieldaten": "Open CloutDock · {0} · Sample data",
+    "CloutDock · Klicken für die Übersicht · Beispieldaten": "CloutDock · Click for the overview · Sample data",
+    "Person": "Person",
+    "Unternehmen": "Company",
+    "Hochschule": "School",
+    "Fokusseite": "Showcase page",
+    "Benutzername": "Username",
+    "Kanal-ID": "Channel ID",
+    "Benutzerdefinierter Kanal": "Custom channel",
+    "Alter Benutzername": "Legacy username",
+    "Profil": "Profile",
+    "Das Profil konnte nicht erkannt werden.": "The profile could not be recognized.",
+    "Das Profil passt nicht zur ausgewählten Plattform.": "The profile does not match the selected platform.",
+    "Dieser Benutzer- oder Kanalname enthält ungültige Zeichen.": "This username or channel name contains invalid characters.",
+    "Bitte gib einen gültigen Benutzer- oder Kanalnamen ein.": "Enter a valid username or channel name.",
+    "Dieser Name gehört nicht zu einem öffentlichen Profil.": "This name does not identify a public profile.",
+    "Bitte gib nur deinen Benutzer- oder Kanalnamen ein, optional mit @.": "Enter only your username or channel name, with or without @.",
+    "Bitte wähle einen passenden Profiltyp.": "Choose a matching profile type.",
+    "Die ID deines Kanals.": "Your channel ID.",
+    "Die Vorschau unterstützt bis zu 30 Accounts.": "The preview supports up to 30 accounts.",
+    "Dieses Profil ist bereits in deiner Übersicht.": "This profile is already in your overview.",
+    "Gespeichert. Neue Profile bleiben in der Vorschau ohne Messwert.": "Saved. New profiles have no measurements in the preview.",
+    "Intervall gespeichert. Diese Vorschau führt keine Abfragen aus.": "Interval saved. This preview does not fetch data.",
+    "Vorschau – keine Live-Abfrage. Beispielwerte und feste Werte bleiben unverändert.": "Preview only — no live fetch. Sample values and fixed values stay unchanged.",
+    "Die fünf Beispiel-Accounts wurden wiederhergestellt.": "The five sample accounts have been restored.",
+    "Bitte gib deinen Benutzer- oder Kanalnamen ein.": "Enter your username or channel name.",
+    "Statisch": "Static",
+    "Name": "Name",
+    "Fester Wert": "Fixed value",
+    "Mein Eintrag": "My entry",
+    "Trage einen Namen und einen festen Wert ein.": "Enter a name and a fixed value.",
+    "Bitte gib einen Namen ein.": "Enter a name.",
+    "Der Name darf höchstens 80 Zeichen enthalten.": "The name must be no more than 80 characters.",
+    "Bitte gib einen ganzzahligen Wert zwischen 0 und 9007199254740991 ein.": "Enter a whole number between 0 and 9007199254740991.",
+    "Statischer Eintrag gespeichert.": "Static entry saved."
+  },
+  "es": {
+    "CloutDock · Designvorschau": "CloutDock · Vista previa del diseño",
+    "Menüleisten-Vorschau": "Vista previa de la barra de menús",
+    "Menüleiste · Vorschau": "Barra de menús · Vista previa",
+    "CloutDock öffnen": "Abrir CloutDock",
+    "CloutDock Designvorschau": "Vista previa del diseño de CloutDock",
+    "Deine Accounts. Ein Überblick.": "Tus cuentas. De un vistazo.",
+    "Helles Design verwenden": "Usar apariencia clara",
+    "Dunkles Design verwenden": "Usar apariencia oscura",
+    "Design wechseln": "Cambiar apariencia",
+    "Einstellungen öffnen": "Abrir ajustes",
+    "Einstellungen (⌘,)": "Ajustes (⌘,)",
+    "Übersicht": "Resumen",
+    "Follower & Abonnenten": "Seguidores y suscriptores",
+    "Deine Accounts": "Tus cuentas",
+    "{0} aktiv": "Cuentas activas: {0}",
+    "Einstellungen": "Ajustes",
+    "Deine Accounts. So oft aktualisiert, wie du möchtest.": "Tus cuentas, actualizadas con la frecuencia que elijas.",
+    "Zurück zur Übersicht": "Volver al resumen",
+    "Accounts": "Cuentas",
+    "Hinzufügen": "Añadir",
+    "Allgemein": "General",
+    "Aktualisierung": "Actualización",
+    "Automatische Abfragen in der nativen App.": "Actualizaciones automáticas en la aplicación nativa.",
+    "Alle 30 Minuten": "Cada 30 minutos",
+    "Jede Stunde": "Cada hora",
+    "Alle 6 Stunden": "Cada 6 horas",
+    "Einmal täglich": "Una vez al día",
+    "Sprache": "Idioma",
+    "Systemsprache": "Idioma del sistema",
+    "Diese Vorschau verwendet Beispieldaten und manuell eingetragene feste Werte. Neue Social-Media-Accounts bleiben ohne Messwert. Einstellungen werden nur in diesem Browser gespeichert.": "Esta vista previa utiliza datos de ejemplo y valores fijos introducidos manualmente. Las cuentas nuevas de redes sociales no tienen mediciones. Los ajustes se guardan únicamente en este navegador.",
+    "Beispielstand · 18:20 Uhr": "Datos de ejemplo · 18:20",
+    "Lokale App · powered by Fetchary": "Aplicación local · con Fetchary",
+    "Aktualisieren": "Actualizar",
+    "Beispieldaten laden": "Cargar datos de ejemplo",
+    "Designvorschau · Beispieldaten": "Vista previa del diseño · Datos de ejemplo",
+    "Die Gesamtzahl bleibt oben sichtbar. Klicke sie an, um die Übersicht zu öffnen.": "El total permanece visible arriba. Haz clic en él para abrir el resumen.",
+    "Account hinzufügen": "Añadir cuenta",
+    "Account bearbeiten": "Editar cuenta",
+    "Wähle eine Plattform und gib deinen Benutzer- oder Kanalnamen ein.": "Elige una plataforma e introduce tu nombre de usuario o de canal.",
+    "Plattform": "Plataforma",
+    "Profiltyp": "Tipo de perfil",
+    "Benutzer-/Kanalname": "Nombre de usuario/canal",
+    "deinname": "tunombre",
+    "Optional mit @.": "Con o sin @.",
+    "Abbrechen": "Cancelar",
+    "Speichern": "Guardar",
+    "Noch keine Messung": "Aún no hay mediciones",
+    "Beispielwert": "Valor de ejemplo",
+    "Hier beginnt dein Überblick.": "Tu resumen empieza aquí.",
+    "Trage deine Profile in den Einstellungen ein. Neue Accounts erhalten in dieser Vorschau keine Live-Werte.": "Añade tus perfiles en los ajustes. Las cuentas nuevas no reciben valores en directo en esta vista previa.",
+    "Accounts einstellen": "Configurar cuentas",
+    "{0} {1} bearbeiten": "Editar {0} {1}",
+    "{0} {1} entfernen": "Eliminar {0} {1}",
+    "{0} {1} in der Übersicht anzeigen": "Mostrar {0} {1} en el resumen",
+    "Bearbeiten": "Editar",
+    "Entfernen": "Eliminar",
+    "Noch keine Accounts": "Aún no hay cuentas",
+    "Füge dein erstes Profil hinzu.": "Añade tu primer perfil.",
+    "Account aus der Vorschau entfernt.": "Cuenta eliminada de la vista previa.",
+    "CloutDock schließen · {0} · Beispieldaten": "Cerrar CloutDock · {0} · Datos de ejemplo",
+    "CloutDock öffnen · {0} · Beispieldaten": "Abrir CloutDock · {0} · Datos de ejemplo",
+    "CloutDock · Klicken für die Übersicht · Beispieldaten": "CloutDock · Haz clic para ver el resumen · Datos de ejemplo",
+    "Person": "Persona",
+    "Unternehmen": "Empresa",
+    "Hochschule": "Centro educativo",
+    "Fokusseite": "Página de productos",
+    "Benutzername": "Nombre de usuario",
+    "Kanal-ID": "ID del canal",
+    "Benutzerdefinierter Kanal": "Canal personalizado",
+    "Alter Benutzername": "Nombre de usuario antiguo",
+    "Profil": "Perfil",
+    "Das Profil konnte nicht erkannt werden.": "No se ha podido reconocer el perfil.",
+    "Das Profil passt nicht zur ausgewählten Plattform.": "El perfil no corresponde a la plataforma seleccionada.",
+    "Dieser Benutzer- oder Kanalname enthält ungültige Zeichen.": "Este nombre de usuario o de canal contiene caracteres no válidos.",
+    "Bitte gib einen gültigen Benutzer- oder Kanalnamen ein.": "Introduce un nombre de usuario o de canal válido.",
+    "Dieser Name gehört nicht zu einem öffentlichen Profil.": "Este nombre no corresponde a un perfil público.",
+    "Bitte gib nur deinen Benutzer- oder Kanalnamen ein, optional mit @.": "Introduce solo tu nombre de usuario o de canal, con o sin @.",
+    "Bitte wähle einen passenden Profiltyp.": "Elige un tipo de perfil adecuado.",
+    "Die ID deines Kanals.": "El ID de tu canal.",
+    "Die Vorschau unterstützt bis zu 30 Accounts.": "La vista previa admite hasta 30 cuentas.",
+    "Dieses Profil ist bereits in deiner Übersicht.": "Este perfil ya está en tu resumen.",
+    "Gespeichert. Neue Profile bleiben in der Vorschau ohne Messwert.": "Guardado. Los perfiles nuevos no tienen mediciones en la vista previa.",
+    "Intervall gespeichert. Diese Vorschau führt keine Abfragen aus.": "Intervalo guardado. Esta vista previa no consulta datos.",
+    "Vorschau – keine Live-Abfrage. Beispielwerte und feste Werte bleiben unverändert.": "Solo es una vista previa: no consulta datos en directo. Los valores de ejemplo y los valores fijos no cambian.",
+    "Die fünf Beispiel-Accounts wurden wiederhergestellt.": "Se han restaurado las cinco cuentas de ejemplo.",
+    "Bitte gib deinen Benutzer- oder Kanalnamen ein.": "Introduce tu nombre de usuario o de canal.",
+    "Statisch": "Estático",
+    "Name": "Nombre",
+    "Fester Wert": "Valor fijo",
+    "Mein Eintrag": "Mi entrada",
+    "Trage einen Namen und einen festen Wert ein.": "Introduce un nombre y un valor fijo.",
+    "Bitte gib einen Namen ein.": "Introduce un nombre.",
+    "Der Name darf höchstens 80 Zeichen enthalten.": "El nombre no debe superar los 80 caracteres.",
+    "Bitte gib einen ganzzahligen Wert zwischen 0 und 9007199254740991 ein.": "Introduce un número entero entre 0 y 9007199254740991.",
+    "Statischer Eintrag gespeichert.": "Entrada estática guardada."
+  }
+};
+      const supportedLanguages = ['de','en','es'];
+      function systemLanguage(){
+        for(const language of navigator.languages?.length?navigator.languages:[navigator.language]){
+          const base=String(language || '').toLowerCase().split(/[-_]/)[0];
+          if(supportedLanguages.includes(base))return base;
+        }
+        return 'en';
+      }
+      function effectiveLanguage(){return state.language==='system'?systemLanguage():state.language}
+      function t(key,...args){
+        const text=translations[effectiveLanguage()]?.[key] || key;
+        return text.replace(/\{(\d+)\}/g,(_,index)=>String(args[Number(index)] ?? ''));
+      }
+      const staticLabels = [
+        ['title','CloutDock · Designvorschau'],['.menu-bar-name','Menüleiste · Vorschau'],
+        ['.brand-subtitle','Deine Accounts. Ein Überblick.'],['#overview .eyebrow','Follower & Abonnenten'],
+        ['#overview .section-heading h2','Deine Accounts'],['.settings-header h1','Einstellungen'],
+        ['.settings-header p','Deine Accounts. So oft aktualisiert, wie du möchtest.'],
+        ['#settings .section-heading h2','Accounts'],['.settings-heading','Allgemein'],
+        ['label[for="interval"]','Aktualisierung'],['#interval option[value="30"]','Alle 30 Minuten'],
+        ['#interval option[value="60"]','Jede Stunde'],['#interval option[value="360"]','Alle 6 Stunden'],
+        ['#interval option[value="1440"]','Einmal täglich'],['.setting-help','Automatische Abfragen in der nativen App.'],
+        ['.preview-notice','Diese Vorschau verwendet Beispieldaten und manuell eingetragene feste Werte. Neue Social-Media-Accounts bleiben ohne Messwert. Einstellungen werden nur in diesem Browser gespeichert.'],
+        ['#restore-button','Beispieldaten laden'],['#closed-hint','Die Gesamtzahl bleibt oben sichtbar. Klicke sie an, um die Übersicht zu öffnen.'],
+        ['#account-form > p','Wähle eine Plattform und gib deinen Benutzer- oder Kanalnamen ein.'],
+        ['label[for="platform"]','Plattform'],['label[for="profile-kind"]','Profiltyp'],
+        ['label[for="profile-name"]','Benutzer-/Kanalname'],['#cancel-form','Abbrechen'],
+        ['#account-form button[type="submit"]','Speichern']
+      ];
+      for(const [selector,key]of staticLabels)document.querySelectorAll(selector).forEach(element=>element.dataset.i18n=key);
+      const staticAttributes = [
+        ['.menu-bar','aria-label','Menüleisten-Vorschau'],['#preview-popover','aria-label','CloutDock Designvorschau'],
+        ['#theme-button','title','Design wechseln'],['#settings-button','aria-label','Einstellungen öffnen'],
+        ['#settings-button','title','Einstellungen (⌘,)'],['#overview','aria-label','Übersicht'],
+        ['#settings','aria-label','Einstellungen'],['#back-button','aria-label','Zurück zur Übersicht'],
+        ['#back-button','title','Zurück zur Übersicht']
+      ];
+      function localizeStatic(){
+        document.documentElement.lang=effectiveLanguage();
+        document.querySelectorAll('[data-i18n]').forEach(element=>element.textContent=t(element.dataset.i18n));
+        for(const [selector,attribute,key]of staticAttributes)document.querySelector(selector).setAttribute(attribute,t(key));
+      }
       const icons = {
         gear:'<circle cx="12" cy="12" r="3"/><path d="m9.5 3-.7 2.2-1.5.9-2.3-.5L2.5 10l1.6 1.7v1.7L2.5 15 5 19.5l2.3-.5 1.5.9.7 2.1h5l.7-2.1 1.5-.9 2.3.5 2.5-4.5-1.6-1.6v-1.7L21.5 10 19 5.6l-2.3.5-1.5-.9-.7-2.2h-5Z"/>',
         sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',
@@ -55,15 +295,10 @@
         edit:'<path d="m15 4 5 5M4 20l5-1L21 7a2.1 2.1 0 0 0-4-4L5 15l-1 5Z"/>',
         trash:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
         people:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v2"/>',
-        instagram:'<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.4" cy="6.8" r=".8" fill="currentColor" stroke="none"/>',
-        tiktok:'<path d="M14 3v12.5a4.5 4.5 0 1 1-4.5-4.5M14 3c.5 3.5 3 5.5 6 5.5" stroke-width="2.5"/>',
-        youtube:'<rect x="2" y="5" width="20" height="14" rx="5"/><path d="m10 9 5 3-5 3Z" fill="currentColor" stroke="none"/>',
-        github:'<path d="M9 21v-3c-4 1-4-2-6-2m12 5v-4c0-1 .2-1.8-.6-2.4 3.1-.4 4.6-1.6 4.6-4.6 0-1.4-.4-2.4-1.3-3.3.3-.9.2-2.3-.2-3.2-1.4 0-2.4.5-3.4 1.2a12 12 0 0 0-4.2 0C8.9 4 7.9 3.5 6.5 3.5c-.4.9-.5 2.3-.2 3.2C5.4 7.6 5 8.6 5 10c0 3 1.5 4.2 4.6 4.6-.8.6-.6 1.4-.6 2.4"/>',
-        telegram:'<path d="m3 10 18-7-4 18-6-6-4 3 1-6 10-6-10 8-5-4Z"/>',
-        twitch:'<path d="M4 3h17v12l-5 5h-5l-3 3v-3H4V3Z"/><path d="M10 7v6m5-6v6"/>'
+
       };
       const svg = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.people}</svg>`;
-      const names = {instagram:'Instagram',tiktok:'TikTok',linkedin:'LinkedIn',youtube:'YouTube',github:'GitHub',x:'X',threads:'Threads',twitch:'Twitch',telegram:'Telegram'};
+      const names = {instagram:'Instagram',tiktok:'TikTok',linkedin:'LinkedIn',youtube:'YouTube',github:'GitHub',x:'X',threads:'Threads',twitch:'Twitch',telegram:'Telegram',static:'Statisch'};
       const examples = () => [
         {id:'demo-instagram',platform:'instagram',url:'https://www.instagram.com/beispiel.creator/',count:12430,enabled:true},
         {id:'demo-tiktok',platform:'tiktok',url:'https://www.tiktok.com/@beispiel.creator',count:6780,enabled:true},
@@ -71,89 +306,178 @@
         {id:'demo-youtube',platform:'youtube',url:'https://www.youtube.com/@beispielcreator',count:1230,enabled:true},
         {id:'demo-github',platform:'github',url:'https://github.com/beispielcreator',count:222,enabled:true}
       ];
-      const initial = () => ({accounts:examples(),interval:360,badge:true,light:false});
+      function normalizedInterval(value){return value===15?30:[30,60,360,1440].includes(value)?value:360}
+      function validPreviewAccount(a){
+        return a&&typeof a.id==='string'&&a.id.length<100&&Object.hasOwn(names,a.platform)&&typeof a.enabled==='boolean'
+          &&(a.count===null||Number.isSafeInteger(a.count)&&a.count>=0)
+          &&(a.platform==='static'?typeof a.name==='string'&&a.name.trim().length>0&&a.name.length<=80&&a.count!==null:typeof a.url==='string'&&a.url.length<501);
+      }
+      const initial = () => ({accounts:examples(),interval:360,light:false,language:'system'});
       const STORAGE_KEY='cloutdock-design-preview-v1';
       const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       let state = initial();
       try {
         const parsed=JSON.parse(localStorage.getItem(STORAGE_KEY));
-        if(parsed && Array.isArray(parsed.accounts) && parsed.accounts.length<=30 && parsed.accounts.every(a=>a && typeof a.id==='string' && a.id.length<100 && names[a.platform] && typeof a.url==='string' && a.url.length<501 && typeof a.enabled==='boolean' && (a.count===null || (Number.isSafeInteger(a.count) && a.count>=0)))) {
-          state={accounts:parsed.accounts,interval:[15,60,360,1440].includes(parsed.interval)?parsed.interval:360,badge:parsed.badge!==false,light:parsed.light===true};
+        if(parsed && Array.isArray(parsed.accounts) && parsed.accounts.length<=30 && parsed.accounts.every(validPreviewAccount)) {
+          state={accounts:parsed.accounts,interval:normalizedInterval(parsed.interval),light:parsed.light===true,language:['system',...supportedLanguages].includes(parsed.language)?parsed.language:'system'};
         }
       } catch (_) { /* Preview remains functional if storage is blocked. */ }
-      let settingsOpen=false,editingId=null,toastTimer;
-      const format = value => new Intl.NumberFormat('de-DE').format(value);
-      const handle = account => {try{return '@'+new URL(account.url).pathname.split('/').filter(Boolean).pop().replace(/^@/,'')}catch(_){return account.url}};
-      const platformIcon=platform=>`<div class="platform-icon ${platform}" aria-hidden="true">${platform==='linkedin'?'in':platform==='x'?'𝕏':platform==='threads'?'@':svg(platform)}</div>`;
+      let popoverOpen=true,settingsOpen=false,editingId=null,toastTimer,activeToast=null,activeFormError='';
+      const format = value => new Intl.NumberFormat({de:'de-DE',en:'en-US',es:'es-ES'}[effectiveLanguage()]).format(value);
+      const platformName=platform=>platform==='static'?t('Statisch'):names[platform];
+      const handle = account => {if(account.platform==='static')return account.name;try{return '@'+new URL(account.url).pathname.split('/').filter(Boolean).pop().replace(/^@/,'')}catch(_){return account.url}};
+      const platformIcon=platform=>platform==='static'?`<div class="platform-icon static" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M10 4 8 20M16 4l-2 16M5 9h15M4 15h15"/></svg></div>`:`<div class="platform-icon ${platform}${['x','threads','github'].includes(platform)?' monochrome':''}" aria-hidden="true"><img src="Sources/CloutDock/BrandAssets/${platform}.svg" alt="" width="24" height="24"></div>`;
       const save=()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state))}catch(_){/* Best-effort only, all controls still work in memory. */}};
-      const notify=message=>{clearTimeout(toastTimer);$('toast').textContent=message;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3500)};
+      const notify=(key,...args)=>{clearTimeout(toastTimer);activeToast={key,args};$('toast').textContent=t(key,...args);$('toast').classList.add('show');toastTimer=setTimeout(()=>{$('toast').classList.remove('show');activeToast=null},3500)};
       function render(){
+        localizeStatic();
+        if(activeToast)$('toast').textContent=t(activeToast.key,...activeToast.args);
         document.body.classList.toggle('light',state.light);
+        $('preview-popover-shell').hidden=!popoverOpen;
+        $('closed-hint').hidden=popoverOpen;
+        $('menu-bar-item').setAttribute('aria-expanded',String(popoverOpen));
         $('theme-button').innerHTML=svg(state.light?'moon':'sun');
-        $('theme-button').setAttribute('aria-label',state.light?'Dunkles Design verwenden':'Helles Design verwenden');
+        $('theme-button').setAttribute('aria-label',t(state.light?'Dunkles Design verwenden':'Helles Design verwenden'));
         $('settings-button').innerHTML=svg('gear');$('settings-button').classList.toggle('active',settingsOpen);$('settings-button').setAttribute('aria-expanded',String(settingsOpen));
-        $('back-button').innerHTML=svg('back');$('add-account').innerHTML=svg('plus')+'Hinzufügen';$('refresh-button').innerHTML=svg('refresh')+'Aktualisieren';
+        $('back-button').innerHTML=svg('back');$('add-account').innerHTML=svg('plus')+t('Hinzufügen');$('refresh-button').innerHTML=svg('refresh')+t('Aktualisieren');
         $('overview').hidden=settingsOpen;$('settings').hidden=!settingsOpen;$('refresh-button').hidden=settingsOpen;$('restore-button').hidden=!settingsOpen;
-        const enabled=state.accounts.filter(a=>a.enabled),known=enabled.filter(a=>a.count!==null),total=known.reduce((sum,a)=>sum+a.count,0);
+        const enabled=state.accounts.filter(a=>a.enabled),known=enabled.filter(a=>a.count!==null),total=known.reduce((sum,a)=>sum+BigInt(a.count),0n);
         $('total').textContent=known.length?format(total):'—';
-        $('account-summary').textContent=enabled.length ? `${known.length} von ${enabled.length} Accounts mit Beispielwerten`:'Keine aktiven Accounts';
-        $('accounts').innerHTML=enabled.length?enabled.map(a=>`<div class="account-row">${platformIcon(a.platform)}<div class="account-copy"><div class="platform-name">${names[a.platform]}</div><div class="handle">${escape(handle(a))}</div></div><div class="account-value"><div class="account-count">${a.count===null?'—':format(a.count)}</div><div class="account-status"><span class="status-dot ${a.count===null?'pending':''}"></span>${a.count===null?'Noch keine Messung':a.platform==='youtube'||a.platform==='telegram'?'Abonnenten · Beispiel':'Follower · Beispiel'}</div></div></div>`).join(''):`<div class="empty">${svg('people')}<h3>Hier beginnt dein Überblick.</h3><p>Trage deine Profile in den Einstellungen ein. Neue Accounts erhalten in dieser Vorschau keine Live-Werte.</p><button id="empty-settings" class="button primary">${svg('plus')}Accounts einstellen</button></div>`;
+        $('account-summary').textContent=t('{0} aktiv',format(enabled.length));
+        $('accounts').innerHTML=enabled.length?enabled.map(a=>`<div class="account-row">${platformIcon(a.platform)}<div class="account-copy"><div class="platform-name">${platformName(a.platform)}</div><div class="handle">${escape(handle(a))}</div></div><div class="account-value"><div class="account-count">${a.count===null?'—':format(a.count)}</div><div class="account-status"><span class="status-dot ${a.count===null?'pending':''}"></span>${t(a.platform==='static'?'Fester Wert':a.count===null?'Noch keine Messung':'Beispielwert')}</div></div></div>`).join(''):`<div class="empty">${svg('people')}<h3>${t('Hier beginnt dein Überblick.')}</h3><p>${t('Trage deine Profile in den Einstellungen ein. Neue Accounts erhalten in dieser Vorschau keine Live-Werte.')}</p><button id="empty-settings" class="button primary">${svg('plus')}${t('Accounts einstellen')}</button></div>`;
         if($('empty-settings'))$('empty-settings').addEventListener('click',()=>showSettings(true));
-        $('settings-accounts').innerHTML=state.accounts.length?state.accounts.map(a=>`<div class="account-row settings-account ${a.enabled?'':'account-disabled'}">${platformIcon(a.platform)}<div class="account-copy"><div class="platform-name">${names[a.platform]}</div><div class="handle">${escape(handle(a))}</div></div><div class="settings-actions"><button class="icon-button" data-edit="${escape(a.id)}" aria-label="${names[a.platform]} ${escape(handle(a))} bearbeiten" title="Bearbeiten">${svg('edit')}</button><button class="icon-button" data-remove="${escape(a.id)}" aria-label="${names[a.platform]} ${escape(handle(a))} entfernen" title="Entfernen">${svg('trash')}</button><label class="toggle"><input data-toggle="${escape(a.id)}" type="checkbox" ${a.enabled?'checked':''} aria-label="${names[a.platform]} ${escape(handle(a))} in der Übersicht anzeigen"><span class="toggle-track"></span></label></div></div>`).join(''):`<div class="empty"><h3>Noch keine Accounts</h3><p>Füge dein erstes Profil hinzu.</p></div>`;
+        $('settings-accounts').innerHTML=state.accounts.length?state.accounts.map(a=>`<div class="account-row settings-account ${a.enabled?'':'account-disabled'}">${platformIcon(a.platform)}<div class="account-copy"><div class="platform-name">${platformName(a.platform)}</div><div class="handle">${escape(handle(a))}</div></div><div class="settings-actions"><button class="icon-button" data-edit="${escape(a.id)}" aria-label="${escape(t('{0} {1} bearbeiten',platformName(a.platform),handle(a)))}" title="${t('Bearbeiten')}">${svg('edit')}</button><button class="icon-button" data-remove="${escape(a.id)}" aria-label="${escape(t('{0} {1} entfernen',platformName(a.platform),handle(a)))}" title="${t('Entfernen')}">${svg('trash')}</button><label class="toggle"><input data-toggle="${escape(a.id)}" type="checkbox" ${a.enabled?'checked':''} aria-label="${escape(t('{0} {1} in der Übersicht anzeigen',platformName(a.platform),handle(a)))}"><span class="toggle-track"></span></label></div></div>`).join(''):`<div class="empty"><h3>${t('Noch keine Accounts')}</h3><p>${t('Füge dein erstes Profil hinzu.')}</p></div>`;
         $('settings-accounts').querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>openAccount(b.dataset.edit)));
         $('settings-accounts').querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{state.accounts=state.accounts.filter(a=>a.id!==b.dataset.remove);save();render();notify('Account aus der Vorschau entfernt.')}));
         $('settings-accounts').querySelectorAll('[data-toggle]').forEach(b=>b.addEventListener('change',()=>{const a=state.accounts.find(a=>a.id===b.dataset.toggle);if(a)a.enabled=b.checked;save();render()}));
-        $('interval').value=String(state.interval);$('dock-toggle').checked=state.badge;
-        $('dock-badge').hidden=!state.badge || !known.length;
-        $('dock-badge').textContent=total>=1000000?`${(total/1000000).toFixed(1).replace('.',',')}m`:total>=1000?`${(total/1000).toFixed(1).replace('.',',')}k`:format(total);
-        $('dock-app').setAttribute('aria-label',`CloutDock öffnen${known.length?', '+format(total)+' Follower und Abonnenten in den Beispieldaten':''}`);
+        $('interval').value=String(state.interval);
+        const menuTotal=!enabled.length?'0':known.length?format(total)+(known.length<enabled.length?' ·':''):'—';
+        $('menu-bar-total').textContent=menuTotal;
+        $('menu-bar-item').setAttribute('aria-label',t(popoverOpen?'CloutDock schließen · {0} · Beispieldaten':'CloutDock öffnen · {0} · Beispieldaten',menuTotal));
+        $('menu-bar-item').title=t('CloutDock · Klicken für die Übersicht · Beispieldaten');
+        $('language').value=state.language;
+        $('dialog-title').textContent=t(editingId?'Account bearbeiten':'Account hinzufügen');
+        $('form-error').textContent=activeFormError?t(activeFormError):'';
+        if($('account-dialog').open)updateProfileKinds($('profile-kind').value);
       }
-      function showSettings(value){settingsOpen=value;render();if(value)$('back-button').focus();else $('settings-button').focus()}
+      function showSettings(value){popoverOpen=true;settingsOpen=value;render();if(value)$('back-button').focus();else $('settings-button').focus()}
+      const profileKinds={
+        linkedin:[['person','Person'],['company','Unternehmen'],['school','Hochschule'],['showcase','Fokusseite']],
+        youtube:[['handle','Benutzername'],['channel','Kanal-ID'],['custom','Benutzerdefinierter Kanal'],['user','Alter Benutzername']]
+      };
+      const profileHosts={instagram:'www.instagram.com',tiktok:'www.tiktok.com',linkedin:'www.linkedin.com',youtube:'www.youtube.com',github:'github.com',x:'x.com',threads:'www.threads.com',twitch:'www.twitch.tv',telegram:'t.me'};
+      const routes={person:'in',company:'company',school:'school',showcase:'showcase',channel:'channel',custom:'c',user:'user'};
       function canonical(platform,input){
-        let u;try{u=new URL(input.trim())}catch(_){throw new Error('Bitte gib eine vollständige Profil-URL mit https:// ein.')}
-        if(u.protocol!=='https:' || u.username || u.password || u.port)throw new Error('Bitte verwende eine HTTPS-Profil-URL ohne Zugangsdaten oder Port.');
+        let u;try{u=new URL(input.trim())}catch(_){throw new Error('Das Profil konnte nicht erkannt werden.')}
+        if(u.protocol!=='https:' || u.username || u.password || u.port)throw new Error('Das Profil konnte nicht erkannt werden.');
         const host=u.hostname.toLowerCase().replace(/^www\./,'');
         const accepted={instagram:['instagram.com'],tiktok:['tiktok.com'],linkedin:['linkedin.com'],youtube:['youtube.com'],github:['github.com'],x:['x.com','twitter.com'],threads:['threads.com','threads.net'],twitch:['twitch.tv'],telegram:['t.me','telegram.me']};
-        if(!accepted[platform].includes(host))throw new Error('Die Profil-URL passt nicht zur ausgewählten Plattform.');
+        if(!accepted[platform].includes(host))throw new Error('Das Profil passt nicht zur ausgewählten Plattform.');
         const path=u.pathname.replace(/\/+$/,'');
-        const patterns={instagram:/^\/[A-Za-z0-9._]+$/,tiktok:/^\/@[A-Za-z0-9._]+$/,linkedin:/^\/(in|company|school|showcase)\/[A-Za-z0-9%_-]+$/,youtube:/^\/(?:@[A-Za-z0-9._%-]+|(?:channel|c|user)\/[A-Za-z0-9._%-]+)$/,github:/^\/[A-Za-z0-9-]+$/,x:/^\/[A-Za-z0-9_]+$/,threads:/^\/@[A-Za-z0-9._]+$/,twitch:/^\/[A-Za-z0-9_]+$/,telegram:/^\/(?:s\/)?[A-Za-z0-9_]+$/};
-        if(!patterns[platform].test(path))throw new Error('Bitte verwende die URL eines Profils oder Kanals, nicht eines Beitrags.');
-        const slug=path.split('/').pop().toLowerCase();
-        const reserved={instagram:['p','reel','reels','explore','accounts','stories','direct','about'],tiktok:['explore','foryou','login'],github:['settings','login','signup','explore','features','pricing','topics','orgs','organizations'],x:['home','explore','settings','messages','notifications','i','search','login','signup'],threads:['login','signup'],twitch:['directory','videos','downloads','settings','subscriptions'],telegram:['c','joinchat','login','share','iv','s']};
-        if((reserved[platform]||[]).includes(slug))throw new Error('Diese URL gehört nicht zu einem öffentlichen Profil.');
-        const canonicalHost=platform==='x'?'x.com':platform==='threads'?'threads.com':platform==='telegram'?'t.me':host;
-        return 'https://'+canonicalHost+path;
+        if(/%(?:2f|5c|2e)/i.test(path))throw new Error('Dieser Benutzer- oder Kanalname enthält ungültige Zeichen.');
+        let parts;try{parts=path.split('/').filter(Boolean).map(decodeURIComponent)}catch(_){throw new Error('Dieser Benutzer- oder Kanalname enthält ungültige Zeichen.')}
+        if(parts.some(part=>/[\s/\\\p{Cc}]/u.test(part)))throw new Error('Dieser Benutzer- oder Kanalname enthält ungültige Zeichen.');
+        if(platform==='telegram'&&parts.length===2&&parts[0]==='s')parts.shift();
+        const patterns={instagram:/^[A-Za-z0-9._]{1,30}$/,tiktok:/^@[A-Za-z0-9._]{1,32}$/,linkedin:/^[A-Za-z0-9._-]+$/,youtube:/^[A-Za-z0-9._-]+$/,github:/^(?!-)[A-Za-z0-9-]{1,39}(?<!-)$/,x:/^[A-Za-z0-9_]{1,15}$/,threads:/^@[A-Za-z0-9._]{1,30}$/,twitch:/^[A-Za-z0-9_]{1,25}$/,telegram:/^[A-Za-z][A-Za-z0-9_]{3,31}$/};
+        const valid=platform==='linkedin'?parts.length===2&&['in','company','school','showcase'].includes(parts[0])&&patterns.linkedin.test(parts[1]):platform==='youtube'?parts.length===1&&/^@[^/?#@%\s\p{Cc}]+$/u.test(parts[0])||parts.length===2&&['channel','c','user'].includes(parts[0])&&patterns.youtube.test(parts[1]):parts.length===1&&patterns[platform].test(parts[0]);
+        if(!valid)throw new Error('Bitte gib einen gültigen Benutzer- oder Kanalnamen ein.');
+        const slug=parts[parts.length-1].toLowerCase();
+        const reserved={instagram:['p','reel','reels','tv','explore','accounts','stories','direct','about','developer','legal'],github:['about','account','apps','codespaces','collections','contact','customer-stories','dashboard','enterprise','events','explore','features','issues','join','login','logout','marketplace','new','notifications','orgs','organizations','pricing','pulls','search','security','settings','site','sponsors','topics','trending'],x:['home','explore','search','settings','messages','notifications','i','login','logout','signup','intent','compose'],twitch:['directory','downloads','jobs','p','videos','settings','subscriptions','inventory','wallet','search','login','signup'],telegram:['addlist','addstickers','addemoji','boost','c','confirmphone','invoice','iv','joinchat','login','proxy','setlanguage','share','socks']};
+        if((reserved[platform]||[]).includes(slug))throw new Error('Dieser Name gehört nicht zu einem öffentlichen Profil.');
+        const normalized=parts.map((part,index)=>platform==='youtube'&&parts[0]==='channel'&&index===1?part:part.toLowerCase());
+        u.hostname=profileHosts[platform];u.pathname='/'+normalized.join('/');u.search='';u.hash='';
+        return u.toString();
+      }
+      function profileURL(platform,input,kind){
+        const name=input.trim().replace(/^@/,'');
+        if(!name)throw new Error('Bitte gib deinen Benutzer- oder Kanalnamen ein.');
+        if(/[\s/\\?#:%@\p{Cc}]/u.test(name))throw new Error('Bitte gib nur deinen Benutzer- oder Kanalnamen ein, optional mit @.');
+        const choices=profileKinds[platform]||[['profile','Profil']];
+        if(!choices.some(option=>option[0]===kind))throw new Error('Bitte wähle einen passenden Profiltyp.');
+        const prefix=platform==='linkedin'?routes[kind]+'/':platform==='youtube'?(kind==='handle'?'@':routes[kind]+'/'):['tiktok','threads'].includes(platform)?'@':'';
+        return canonical(platform,'https://'+profileHosts[platform]+'/'+prefix+name);
+      }
+      function profileIdentity(account){
+        if(account.platform==='static')return {kind:'profile',name:account.name};
+        let parts;try{parts=new URL(canonical(account.platform,account.url)).pathname.split('/').filter(Boolean).map(decodeURIComponent)}catch(_){return {kind:profileKinds[account.platform]?.[0][0]||'profile',name:''}};
+        let kind='profile';
+        if(account.platform==='linkedin')kind={in:'person',company:'company',school:'school',showcase:'showcase'}[parts[0]]||'person';
+        if(account.platform==='youtube')kind=parts[0]?.startsWith('@')?'handle':{channel:'channel',c:'custom',user:'user'}[parts[0]]||'handle';
+        return {kind,name:(parts[parts.length-1]||'').replace(/^@/,'')};
+      }
+      function updateProfileKinds(selected){
+        const platform=$('platform').value,choices=profileKinds[platform]||[['profile','Profil']];
+        $('profile-kind-field').hidden=platform==='static'||choices.length===1;
+        $('profile-kind').innerHTML=choices.map(([value,label])=>`<option value="${value}">${t(label)}</option>`).join('');
+        $('profile-kind').value=choices.some(option=>option[0]===selected)?selected:choices[0][0];
+        updateProfilePlaceholder();
+      }
+      function updateProfilePlaceholder(){
+        const isStatic=$('platform').value==='static';
+        $('account-intro').dataset.i18n=isStatic?'Trage einen Namen und einen festen Wert ein.':'Wähle eine Plattform und gib deinen Benutzer- oder Kanalnamen ein.';
+        $('account-intro').textContent=t($('account-intro').dataset.i18n);
+        $('profile-name-label').dataset.i18n=isStatic?'Name':'Benutzer-/Kanalname';
+        $('profile-name-label').textContent=t($('profile-name-label').dataset.i18n);
+        $('profile-name').placeholder=isStatic?t('Mein Eintrag'):$('platform').value==='youtube'&&$('profile-kind').value==='channel'?'UCxxxxxxxxxxxxxxxxxxxxxx':t('deinname');
+        $('profile-name').maxLength=isStatic?80:100;
+        $('profile-name-note').hidden=isStatic;
+        $('profile-name-note').textContent=$('platform').value==='youtube'&&$('profile-kind').value==='channel'?t('Die ID deines Kanals.'):t('Optional mit @.');
+        $('static-value-field').hidden=!isStatic;
+        $('static-value').required=isStatic;
+      }
+      function staticValue(input){
+        const value=input.trim();
+        if(!/^\d+$/.test(value)||!Number.isSafeInteger(Number(value)))throw new Error('Bitte gib einen ganzzahligen Wert zwischen 0 und 9007199254740991 ein.');
+        return Number(value);
       }
       function openAccount(id=null){
-        editingId=id;const a=state.accounts.find(a=>a.id===id);
-        $('dialog-title').textContent=a?'Account bearbeiten':'Account hinzufügen';$('platform').value=a?a.platform:'instagram';$('profile-url').value=a?a.url:'';$('form-error').textContent='';
-        $('account-dialog').showModal();if(a)$('profile-url').focus();else $('platform').focus();
+        editingId=id;const a=state.accounts.find(a=>a.id===id),identity=a?profileIdentity(a):null;
+        $('dialog-title').textContent=t(a?'Account bearbeiten':'Account hinzufügen');$('platform').value=a?a.platform:'instagram';updateProfileKinds(identity?.kind);$('profile-name').value=identity?.name||'';$('static-value').value=a?.platform==='static'?String(a.count):'0';clearFormError();
+        $('account-dialog').showModal();$('profile-name').focus();
       }
+      $('platform').addEventListener('change',()=>{updateProfileKinds();clearFormError()});
+      $('profile-kind').addEventListener('change',()=>{updateProfilePlaceholder();clearFormError()});
       $('settings-button').addEventListener('click',()=>showSettings(!settingsOpen));$('back-button').addEventListener('click',()=>showSettings(false));
       $('theme-button').addEventListener('click',()=>{state.light=!state.light;save();render()});
-      $('dock-app').addEventListener('click',()=>{showSettings(false);$('total').focus();$('total').scrollIntoView({behavior:'smooth',block:'center'})});
+      $('menu-bar-item').addEventListener('click',()=>{popoverOpen=!popoverOpen;render();if(popoverOpen){if(settingsOpen)$('back-button').focus();else $('total').focus()}else $('menu-bar-item').focus()});
       $('add-account').addEventListener('click',()=>{if(state.accounts.length>=30){notify('Die Vorschau unterstützt bis zu 30 Accounts.');return}openAccount()});
       $('cancel-form').addEventListener('click',()=>$('account-dialog').close());
       $('account-form').addEventListener('submit',event=>{
         event.preventDefault();const platform=$('platform').value;
         try{
-          const url=canonical(platform,$('profile-url').value);
-          const key=value=>value.toLowerCase().replace(/^https:\/\/www\./,'https://').replace(/\/+$/,'');
-          if(state.accounts.some(a=>a.id!==editingId && key(a.url)===key(url)))throw new Error('Dieses Profil ist bereits in deiner Übersicht.');
           const previous=state.accounts.find(a=>a.id===editingId);
-          if(previous){const changed=key(previous.url)!==key(url)||previous.platform!==platform;Object.assign(previous,{platform,url,count:changed?null:previous.count})}
-          else state.accounts.push({id:globalThis.crypto?.randomUUID?.()||'preview-'+Date.now().toString(36),platform,url,count:null,enabled:true});
-          save();render();$('account-dialog').close();notify('Gespeichert. Neue Profile bleiben in der Vorschau ohne Messwert.');
-        }catch(error){$('form-error').textContent=error.message}
+          if(platform==='static'){
+            const name=$('profile-name').value.trim();
+            if(!name)throw new Error('Bitte gib einen Namen ein.');
+            if(name.length>80)throw new Error('Der Name darf höchstens 80 Zeichen enthalten.');
+            const count=staticValue($('static-value').value);
+            if(previous)Object.assign(previous,{platform,name,url:'',count});
+            else state.accounts.push({id:globalThis.crypto?.randomUUID?.()||'preview-'+Date.now().toString(36),platform,name,url:'',count,enabled:true});
+          }else{
+            const url=profileURL(platform,$('profile-name').value,$('profile-kind').value);
+            const key=a=>{try{return canonical(a.platform,a.url)}catch(_){return a.platform+':'+a.url}};
+            if(state.accounts.some(a=>a.id!==editingId&&a.platform===platform&&key(a)===url))throw new Error('Dieses Profil ist bereits in deiner Übersicht.');
+            if(previous){const changed=key(previous)!==url||previous.platform!==platform;Object.assign(previous,{platform,url,count:changed?null:previous.count});delete previous.name}
+            else state.accounts.push({id:globalThis.crypto?.randomUUID?.()||'preview-'+Date.now().toString(36),platform,url,count:null,enabled:true});
+          }
+          save();render();$('account-dialog').close();notify(platform==='static'?'Statischer Eintrag gespeichert.':'Gespeichert. Neue Profile bleiben in der Vorschau ohne Messwert.');
+        }catch(error){activeFormError=error.message;$('form-error').textContent=t(activeFormError)}
       });
       $('interval').addEventListener('change',()=>{state.interval=Number($('interval').value);save();notify('Intervall gespeichert. Diese Vorschau führt keine Abfragen aus.')});
-      $('dock-toggle').addEventListener('change',()=>{state.badge=$('dock-toggle').checked;save();render()});
-      $('refresh-button').addEventListener('click',()=>notify('Vorschau – keine Live-Abfrage. Die Beispielwerte bleiben unverändert.'));
+      function clearFormError(){activeFormError='';$('form-error').textContent=''}
+      $('language').addEventListener('change',()=>{state.language=['system',...supportedLanguages].includes($('language').value)?$('language').value:'system';save();render()});
+      $('profile-name').addEventListener('input',clearFormError);
+      $('static-value').addEventListener('input',clearFormError);
+      window.addEventListener('languagechange',()=>{if(state.language==='system')render()});
+      $('refresh-button').addEventListener('click',()=>notify('Vorschau – keine Live-Abfrage. Beispielwerte und feste Werte bleiben unverändert.'));
       $('restore-button').addEventListener('click',()=>{state.accounts=examples();save();render();notify('Die fünf Beispiel-Accounts wurden wiederhergestellt.')});
       document.addEventListener('keydown',event=>{
-        if(event.key==='Escape'&&!$('account-dialog').open&&settingsOpen){event.preventDefault();showSettings(false)}
+        if(event.key==='Escape'&&!$('account-dialog').open){if(settingsOpen){event.preventDefault();showSettings(false)}else if(popoverOpen){event.preventDefault();popoverOpen=false;render();$('menu-bar-item').focus()}}
         if((event.metaKey||event.ctrlKey)&&event.key===','){event.preventDefault();if(!$('account-dialog').open)showSettings(!settingsOpen)}
-        if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='r'){event.preventDefault();notify('Vorschau – keine Live-Abfrage. Die Beispielwerte bleiben unverändert.')}
+        if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='r'){event.preventDefault();notify('Vorschau – keine Live-Abfrage. Beispielwerte und feste Werte bleiben unverändert.')}
+      });
+      document.addEventListener('click',event=>{
+        if(popoverOpen&&!$('account-dialog').open&&!event.composedPath().includes($('preview-popover-shell'))&&!event.composedPath().includes($('menu-bar-item'))&&!event.composedPath().includes($('account-dialog'))){popoverOpen=false;render()}
       });
       render();
     })();

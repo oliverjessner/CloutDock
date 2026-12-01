@@ -86,7 +86,7 @@ final class StatePersistenceTests: XCTestCase {
             XCTAssertEqual(store.total, 0)
             XCTAssertEqual(store.measuredCount, 1)
             XCTAssertEqual(store.refreshInterval, 3_600)
-            XCTAssertFalse(store.showDockBadge)
+            XCTAssertEqual(store.menuBarTitle, "0")
         }
     }
 
@@ -98,9 +98,7 @@ final class StatePersistenceTests: XCTestCase {
         try corrupt.write(to: storage.stateURL)
         await MainActor.run {
             store.setInterval(900)
-            store.setDockBadge(false)
             XCTAssertEqual(store.refreshInterval, 21_600)
-            XCTAssertTrue(store.showDockBadge)
             XCTAssertNotNil(store.storageIssue)
         }
         XCTAssertEqual(try Data(contentsOf: storage.stateURL), corrupt)
@@ -113,7 +111,7 @@ final class StatePersistenceTests: XCTestCase {
         let corrupt = Data("keep corrupt evidence".utf8)
         try corrupt.write(to: storage.stateURL)
         var draft = AccountDraft()
-        draft.platform = .github; draft.url = "https://github.com/example"
+        draft.platform = .github; draft.profileName = "example"
         do {
             try await store.save(draft)
             XCTFail("Account save must surface the write failure")

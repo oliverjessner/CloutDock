@@ -85,28 +85,28 @@ private struct BrandMark: View {
 }
 
 private struct PlatformMark: View {
+    @Environment(\.colorScheme) private var colorScheme
     let platform: SocialPlatform
     var size: CGFloat = 40
-    var color: Color {
-        switch platform {
-        case .instagram: return Color(red: 0.83, green: 0.40, blue: 0.65)
-        case .tiktok: return glassTeal
-        case .linkedin: return Color(red: 0.32, green: 0.61, blue: 0.87)
-        case .youtube: return Color(red: 0.87, green: 0.39, blue: 0.42)
-        case .x: return .secondary
-        case .threads: return Color(red: 0.74, green: 0.67, blue: 0.82)
-        case .twitch: return glassAccent
-        case .github: return Color(red: 0.64, green: 0.68, blue: 0.77)
-        case .telegram: return Color(red: 0.34, green: 0.69, blue: 0.84)
-        }
-    }
     var body: some View {
-        Text(platform.initials)
-            .font(.system(size: size * 0.40, weight: .bold, design: .rounded))
-            .foregroundStyle(color)
+        Group {
+            if platform == .manual {
+                Image(systemName: "number")
+                    .font(.system(size: size * 0.46, weight: .medium))
+                    .foregroundStyle(glassAccent)
+            } else {
+                Image(nsImage: platform.brandImage)
+                    .resizable()
+                    .renderingMode(platform.hasMonochromeBrand ? .template : .original)
+                    .scaledToFit()
+                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                    .frame(width: size * platform.brandImageScale, height: size * platform.brandImageScale)
+            }
+        }
             .frame(width: size, height: size)
-            .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: size * 0.29))
-            .overlay(RoundedRectangle(cornerRadius: size * 0.29).strokeBorder(color.opacity(0.12)))
+            .background(platform.brandTileColor, in: RoundedRectangle(cornerRadius: size * 0.29))
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.29))
+            .overlay(RoundedRectangle(cornerRadius: size * 0.29).strokeBorder(platform.brandColor.opacity(0.18)))
             .accessibilityHidden(true)
     }
 }
@@ -131,8 +131,26 @@ private struct AudienceOrbit: View {
 @MainActor
 struct DashboardView: View {
     @EnvironmentObject private var store: AppStore
+    var onClose: () -> Void = {}
+    var onQuit: () -> Void = { NSApp.terminate(nil) }
 
     var body: some View {
+        Group {
+            if store.showingSettings {
+                SettingsView(onClose: { store.showingSettings = false })
+            } else {
+                overview
+            }
+        }
+        .frame(minWidth: 540, minHeight: 500)
+        .tint(glassAccent)
+        .environment(\.locale, L10n.locale)
+        .alert(L10n.text("Hinweis"), isPresented: Binding(get: { store.message != nil && !store.showingSettings }, set: { if !$0 { store.message = nil } })) {
+            Button(L10n.text("OK")) { store.message = nil }
+        } message: { Text(store.message ?? "") }
+    }
+
+    private var overview: some View {
         ZStack {
             GlassBackground()
             VStack(spacing: 20) {
@@ -156,12 +174,6 @@ struct DashboardView: View {
 
             if let flow = store.loginFlow, !store.showingSettings { LoginOverlay(flow: flow) }
         }
-        .frame(minWidth: 540, minHeight: 500)
-        .tint(glassAccent)
-        .sheet(isPresented: $store.showingSettings) { SettingsView().environmentObject(store) }
-        .alert("Hinweis", isPresented: Binding(get: { store.message != nil && !store.showingSettings }, set: { if !$0 { store.message = nil } })) {
-            Button("OK") { store.message = nil }
-        } message: { Text(store.message ?? "") }
     }
 
     private var header: some View {
@@ -169,7 +181,7 @@ struct DashboardView: View {
             BrandMark()
             VStack(alignment: .leading, spacing: 3) {
                 Text("CloutDock").font(.system(size: 17, weight: .semibold))
-                Text("Deine Accounts. Ein Blick.").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(L10n.text("Deine Accounts. Ein Blick.")).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             Spacer()
             Button { store.showingSettings = true } label: {
@@ -178,21 +190,28 @@ struct DashboardView: View {
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
             .glassCard(radius: 11)
-            .accessibilityLabel("Einstellungen öffnen")
-            .help("Accounts und Einstellungen (⌘,)")
+            .accessibilityLabel(L10n.text("Einstellungen öffnen"))
+            .help(L10n.text("Accounts und Einstellungen (⌘,)"))
+            .keyboardShortcut(",", modifiers: .command)
+            Button(action: onClose) {
+                Image(systemName: "chevron.up").font(.system(size: 13)).frame(width: 28, height: 34)
+            }
+            .buttonStyle(.plain).foregroundStyle(.secondary)
+            .accessibilityLabel(L10n.text("Übersicht schließen"))
+            .help(L10n.text("Übersicht schließen (⌘W)"))
         }
     }
 
     private var totalCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("FOLLOWER & ABONNENTEN")
+                Text(L10n.text("FOLLOWER & ABONNENTEN"))
                     .font(.system(size: 10, weight: .semibold)).tracking(1.5).foregroundStyle(.secondary)
                 Spacer()
                 if store.isRefreshing {
-                    ProgressView().controlSize(.mini).accessibilityLabel("Aktualisierung läuft")
+                    ProgressView().controlSize(.mini).accessibilityLabel(L10n.text("Aktualisierung läuft"))
                 } else if store.hasRecordedCounts && store.staleCount == 0 && store.measuredCount == store.enabledAccounts.count {
-                    Label("Aktuell", systemImage: "checkmark.circle.fill")
+                    Label(L10n.text("Aktuell"), systemImage: "checkmark.circle.fill")
                         .font(.system(size: 10, weight: .medium)).foregroundStyle(glassTeal)
                 }
             }
@@ -200,27 +219,10 @@ struct DashboardView: View {
                 Text(store.totalText)
                     .font(.system(size: 64, weight: .medium, design: .rounded))
                     .monospacedDigit().minimumScaleFactor(0.42).lineLimit(1)
-                    .accessibilityLabel(store.total == nil ? "Noch keine Followerzahlen verfügbar" : "Insgesamt \(store.totalText) Follower und Abonnenten")
+                    .accessibilityLabel(store.total == nil ? L10n.text("Noch keine Followerzahlen verfügbar") : L10n.text("Insgesamt %1$@ Follower und Abonnenten", store.totalText))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 AudienceOrbit()
-            }
-            Text("Summe über Accounts · keine eindeutigen Personen")
-                .font(.system(size: 11)).foregroundStyle(.secondary)
-            if !store.enabledAccounts.isEmpty {
-                HStack(spacing: 6) {
-                    Circle().fill(store.measuredCount > 0 ? glassTeal : Color.secondary).frame(width: 5, height: 5)
-                    Text("\(store.measuredCount) von \(store.enabledAccounts.count) Accounts mit Messwert")
-                    if store.staleCount > 0 { Text("· \(store.staleCount) veraltet").foregroundStyle(.orange) }
-                }.font(.system(size: 10)).foregroundStyle(.secondary).padding(.top, 5)
-            }
-            if store.totalHasUncertainPrecision {
-                Text("≈ Enthält gerundete Werte oder Werte mit unbekannter Genauigkeit.")
-                    .font(.system(size: 10)).foregroundStyle(.secondary)
-            }
-            if store.measuredCount < store.enabledAccounts.count {
-                Text("Unvollständige Summe: Für mindestens einen aktiven Account fehlt eine Messung.")
-                    .font(.system(size: 10)).foregroundStyle(.secondary)
             }
         }
         .padding(24)
@@ -232,10 +234,11 @@ struct DashboardView: View {
         VStack(spacing: 12) {
             Image(systemName: "person.crop.circle.badge.plus")
                 .font(.system(size: 29, weight: .light)).foregroundStyle(glassAccent)
-            Text("Deine Übersicht beginnt hier.").font(.system(size: 17, weight: .medium))
-            Text("Füge deine Profil-URLs in den Einstellungen hinzu.\nFetchary lädt die verfügbaren Zahlen für dich.")
+                .accessibilityHidden(true)
+            Text(L10n.text("Deine Übersicht beginnt hier.")).font(.system(size: 17, weight: .medium))
+            Text(L10n.text("Wähle deine Plattform und gib deinen Benutzernamen ein.\nFetchary lädt die verfügbaren Zahlen für dich."))
                 .font(.system(size: 12)).foregroundStyle(.secondary).multilineTextAlignment(.center).lineSpacing(3)
-            Button("Account hinzufügen") { store.showingSettings = true }
+            Button(L10n.text("Account hinzufügen")) { store.showingSettings = true }
                 .buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 4)
                 .disabled(store.storageIssue != nil)
         }.frame(maxWidth: .infinity).padding(.vertical, 24)
@@ -244,9 +247,9 @@ struct DashboardView: View {
     private var accountsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Deine Accounts").font(.system(size: 13, weight: .semibold))
+                Text(L10n.text("Deine Accounts")).font(.system(size: 13, weight: .semibold))
                 Spacer()
-                Text("\(store.enabledAccounts.count) aktiv")
+                Text(L10n.text("%1$lld aktiv", Int64(store.enabledAccounts.count)))
                     .font(.system(size: 10)).foregroundStyle(.secondary)
             }.padding(.horizontal, 2)
             VStack(spacing: 0) {
@@ -262,27 +265,37 @@ struct DashboardView: View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
                 if store.isRefreshing {
-                    Text("Accounts werden aktualisiert …").font(.system(size: 11))
+                    Text(L10n.text("Accounts werden aktualisiert …")).font(.system(size: 11))
                 } else if let last = store.lastRefreshFinishedAt {
-                    Text("Letzter Abruf \(DisplayFormat.relative(last))").font(.system(size: 11))
+                    Text(L10n.text("Letzter Abruf %1$@", DisplayFormat.relative(last))).font(.system(size: 11))
+                } else if store.accounts.contains(where: \.isStatic) {
+                    Text(L10n.text("Feste Werte bleiben lokal gespeichert.")).font(.system(size: 11))
                 } else {
-                    Text("Bereit für deinen ersten Account").font(.system(size: 11))
+                    Text(L10n.text("Bereit für deinen ersten Account")).font(.system(size: 11))
                 }
-                if let next = store.nextRefreshAt, !store.enabledAccounts.isEmpty {
-                    Text("Nächster Abruf: \(DisplayFormat.timestamp(next))").font(.system(size: 10)).foregroundStyle(.secondary)
+                if let next = store.nextRefreshAt, store.enabledAccounts.contains(where: { !$0.isStatic }) {
+                    Text(L10n.text("Nächster Abruf: %1$@", DisplayFormat.timestamp(next))).font(.system(size: 10)).foregroundStyle(.secondary)
                 } else {
-                    Text("Lokal auf deinem Mac · Powered by Fetchary").font(.system(size: 10)).foregroundStyle(.secondary)
+                    Text(L10n.text("Lokal auf deinem Mac · Powered by Fetchary")).font(.system(size: 10)).foregroundStyle(.secondary)
                 }
             }.foregroundStyle(.secondary)
             Spacer(minLength: 16)
             Button { store.requestRefresh() } label: {
-                Label(store.isRefreshing ? "Aktualisiert …" : "Aktualisieren", systemImage: "arrow.clockwise")
+                Label(store.isRefreshing ? L10n.text("Aktualisiert …") : L10n.text("Aktualisieren"), systemImage: "arrow.clockwise")
                     .font(.system(size: 11, weight: .medium))
                     .padding(.horizontal, 4).padding(.vertical, 3)
             }
             .buttonStyle(.bordered)
-            .disabled(store.isBusy || store.enabledAccounts.isEmpty || store.storageIssue != nil)
-            .help("Jetzt aktualisieren (⌘R)")
+            .disabled(store.isBusy || store.enabledAccounts.allSatisfy(\.isStatic) || store.storageIssue != nil)
+            .help(L10n.text("Jetzt aktualisieren (⌘R)"))
+            .keyboardShortcut("r", modifiers: .command)
+            Button(action: onQuit) {
+                Image(systemName: "power").frame(width: 26, height: 28)
+            }
+            .buttonStyle(.plain).foregroundStyle(.secondary)
+            .accessibilityLabel(L10n.text("CloutDock beenden"))
+            .help(L10n.text("CloutDock beenden (⌘Q)"))
+            .keyboardShortcut("q", modifiers: .command)
         }
     }
 }
@@ -297,12 +310,12 @@ private struct AccountRow: View {
             PlatformMark(platform: account.platform)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(account.platform.name).font(.system(size: 12, weight: .semibold))
-                    if account.useSession { Image(systemName: "lock.fill").font(.system(size: 8)).foregroundStyle(.secondary).help("Eigene lokale Fetchary-Sitzung") }
+                    Text(account.isStatic ? account.displayName : account.platform.name).font(.system(size: 12, weight: .semibold))
+                    if account.useSession { Image(systemName: "lock.fill").font(.system(size: 8)).foregroundStyle(.secondary).help(L10n.text("Eigene lokale Fetchary-Sitzung")).accessibilityLabel(L10n.text("Eigene lokale Fetchary-Sitzung")) }
                 }
-                Text(account.displayName).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                if account.lastStatus == .loginRequired && account.enabled {
-                    Button("Anmelden …") { store.beginLogin(account) }
+                Text(account.isStatic ? account.platform.name : account.displayName).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                if !account.isStatic, account.lastStatus == .loginRequired && account.enabled {
+                    Button(L10n.text("Anmelden …")) { store.beginLogin(account) }
                         .buttonStyle(.link).font(.system(size: 10)).disabled(store.isBusy)
                 }
             }
@@ -312,22 +325,20 @@ private struct AccountRow: View {
                     Text((sample.approximate != false ? "≈ " : "") + DisplayFormat.count(sample.count))
                         .font(.system(size: 20, weight: .medium, design: .rounded)).monospacedDigit()
                         .minimumScaleFactor(0.65).lineLimit(1)
-                    .help("\(sample.metric.label) · Stand \(DisplayFormat.timestamp(sample.date))\n" + precisionText(sample))
-                    Text(sample.metric.label).font(.system(size: 9)).foregroundStyle(.secondary)
+                    .help(account.isStatic ? L10n.text("Manuell hinterlegter fester Wert.") : L10n.text("%1$@ · Stand %2$@\n%3$@", sample.metric.label, DisplayFormat.timestamp(sample.date), precisionText(sample)))
                     if let change = account.preciseChange, !account.isStale(interval: store.refreshInterval) {
-                        Text((change > 0 ? "+" : "") + DisplayFormat.count(change) + " seit vorheriger Messung")
+                        Text(L10n.text("%1$@ seit vorheriger Messung", (change > 0 ? "+" : "") + DisplayFormat.count(change)))
                             .font(.system(size: 9, weight: .medium)).monospacedDigit()
                             .foregroundStyle(change > 0 ? glassTeal : .secondary)
-                            .help("Veränderung seit der vorherigen erfolgreichen Messung. Nur bei genau gemeldeten Werten.")
+                            .help(L10n.text("Veränderung seit der vorherigen erfolgreichen Messung. Nur bei genau gemeldeten Werten."))
                     }
-                    Text("Stand \(DisplayFormat.timestamp(sample.date))")
-                        .font(.system(size: 9)).foregroundStyle(.secondary)
                 } else {
                     Text("—").font(.system(size: 20, weight: .medium)).foregroundStyle(.secondary)
                 }
                 HStack(spacing: 4) {
                     if account.isStale(interval: store.refreshInterval) {
                         Image(systemName: "clock.badge.exclamationmark").foregroundStyle(.orange)
+                            .accessibilityLabel(L10n.text("Messwert veraltet"))
                     }
                     Text(store.accountDetail(account)).lineLimit(2).multilineTextAlignment(.trailing)
                 }
@@ -338,20 +349,21 @@ private struct AccountRow: View {
         .padding(.horizontal, 16).padding(.vertical, 14)
         .opacity(account.enabled || contrast == .increased ? 1 : 0.72)
         .contextMenu {
-            if let url = URL(string: account.url) {
-                Button("Profil öffnen") { NSWorkspace.shared.open(url) }
+            if !account.isStatic, let url = URL(string: account.url) {
+                Button(L10n.text("Profil öffnen")) { NSWorkspace.shared.open(url) }
             }
-            Button("Einstellungen …") { store.showingSettings = true }
+            Button(L10n.text("Einstellungen …")) { store.showingSettings = true }
         }
     }
     private func precisionText(_ sample: AudienceSample) -> String {
-        if sample.approximate == true { return "Die Plattform zeigt einen gerundeten Wert." }
-        if sample.approximate == false { return "Genau wie von der Plattform gemeldet." }
-        return "Die Genauigkeit des gemeldeten Wertes ist unbekannt."
+        if sample.approximate == true { return L10n.text("Die Plattform zeigt einen gerundeten Wert.") }
+        if sample.approximate == false { return L10n.text("Genau wie von der Plattform gemeldet.") }
+        return L10n.text("Die Genauigkeit des gemeldeten Wertes ist unbekannt.")
     }
     private var detailHelp: String {
-        var text = account.lastStatus?.label ?? "Noch keine Messung"
-        if let attempt = account.lastAttemptAt { text += "\nLetzter Versuch: \(DisplayFormat.timestamp(attempt))" }
+        if account.isStatic { return L10n.text("Manuell hinterlegter fester Wert.") }
+        var text = account.lastStatus?.label ?? L10n.text("Noch keine Messung")
+        if let attempt = account.lastAttemptAt { text += "\n" + L10n.text("Letzter Versuch: %1$@", DisplayFormat.timestamp(attempt)) }
         if let reason = account.reasonDescription, !reason.isEmpty { text += "\n\(reason)" }
         return text
     }
@@ -366,7 +378,7 @@ private struct StorageNotice: View {
             Label(text, systemImage: "exclamationmark.triangle")
                 .font(.system(size: 11)).foregroundStyle(.orange)
                 .textSelection(.enabled)
-            Button("Datenordner öffnen") { store.openDataFolder() }.buttonStyle(.link).font(.system(size: 10))
+            Button(L10n.text("Datenordner öffnen")) { store.openDataFolder() }.buttonStyle(.link).font(.system(size: 10))
         }.padding(12).frame(maxWidth: .infinity, alignment: .leading).glassCard(radius: 12)
     }
 }
@@ -374,7 +386,7 @@ private struct StorageNotice: View {
 @MainActor
 struct SettingsView: View {
     @EnvironmentObject private var store: AppStore
-    @Environment(\.dismiss) private var dismiss
+    var onClose: () -> Void
     @ViewState<AccountDraft?> private var draft: AccountDraft? = nil
     @ViewState<SocialAccount?> private var removingAccount: SocialAccount? = nil
 
@@ -384,15 +396,16 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 20) {
                 HStack {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("Einstellungen").font(.system(size: 23, weight: .semibold))
-                        Text("Deine Accounts, in deinem Rhythmus.").font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text(L10n.text("Einstellungen")).font(.system(size: 23, weight: .semibold))
+                        Text(L10n.text("Deine Accounts, in deinem Rhythmus.")).font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Fertig") { dismiss() }.keyboardShortcut(.defaultAction).disabled(store.loginFlow != nil)
+                    Button(L10n.text("Fertig"), action: onClose).keyboardShortcut(.defaultAction).disabled(store.loginFlow != nil)
                 }
                 if let issue = store.storageIssue { StorageNotice(text: issue) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
+                        languageSection
                         accountsSection
                         automationSection
                         storageSection
@@ -403,37 +416,40 @@ struct SettingsView: View {
                 .accessibilityHidden(store.loginFlow != nil)
             if let flow = store.loginFlow { LoginOverlay(flow: flow) }
         }
-        .frame(width: 610, height: 650)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .tint(glassAccent)
+        .environment(\.locale, L10n.locale)
         .sheet(item: $draft) { value in
             AccountEditor(initial: value).environmentObject(store)
         }
-        .confirmationDialog("Account entfernen?", isPresented: Binding(get: { removingAccount != nil }, set: { if !$0 { removingAccount = nil } }), titleVisibility: .visible) {
-            Button("Account und lokale Messwerte entfernen", role: .destructive) {
+        .confirmationDialog(L10n.text("Account entfernen?"), isPresented: Binding(get: { removingAccount != nil }, set: { if !$0 { removingAccount = nil } }), titleVisibility: .visible) {
+            Button(L10n.text("Account und lokale Messwerte entfernen"), role: .destructive) {
                 if let account = removingAccount { store.remove(account) }
                 removingAccount = nil
             }
-            Button("Abbrechen", role: .cancel) { removingAccount = nil }
+            Button(L10n.text("Abbrechen"), role: .cancel) { removingAccount = nil }
         } message: {
-            Text("Die gespeicherten Messwerte und eine vorhandene Anmeldung dieses Accounts werden von diesem Mac entfernt.")
+            Text(removingAccount?.isStatic == true
+                 ? L10n.text("Der statische Eintrag und seine gespeicherten Werte werden von diesem Mac entfernt.")
+                 : L10n.text("Die gespeicherten Messwerte und eine vorhandene Anmeldung dieses Accounts werden von diesem Mac entfernt."))
         }
-        .alert("Hinweis", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
-            Button("OK") { store.message = nil }
+        .alert(L10n.text("Hinweis"), isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
+            Button(L10n.text("OK")) { store.message = nil }
         } message: { Text(store.message ?? "") }
     }
 
     private var accountsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("ACCOUNTS").font(.system(size: 10, weight: .semibold)).tracking(1.3).foregroundStyle(.secondary)
+                Text(L10n.text("ACCOUNTS")).font(.system(size: 10, weight: .semibold)).tracking(1.3).foregroundStyle(.secondary)
                 Spacer()
-                Button { draft = AccountDraft() } label: { Label("Hinzufügen", systemImage: "plus") }
+                Button { draft = AccountDraft() } label: { Label(L10n.text("Hinzufügen"), systemImage: "plus") }
                     .controlSize(.small).disabled(store.isBusy || store.accounts.count >= 20 || store.storageIssue != nil)
             }
             if store.accounts.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Noch keine Accounts").font(.system(size: 13, weight: .medium))
-                    Text("Wähle eine Plattform und füge die vollständige Profil-URL ein. Du kannst mehrere Accounts derselben Plattform hinzufügen.")
+                    Text(L10n.text("Noch keine Accounts")).font(.system(size: 13, weight: .medium))
+                    Text(L10n.text("Wähle eine Plattform und gib deinen Benutzer- oder Kanalnamen ein. Du kannst mehrere Accounts derselben Plattform hinzufügen."))
                         .font(.system(size: 11)).foregroundStyle(.secondary).lineSpacing(3)
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading).glassCard(radius: 14)
             } else {
@@ -445,26 +461,29 @@ struct SettingsView: View {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(account.platform.name + " · " + account.displayName)
                                         .font(.system(size: 12, weight: .medium)).lineLimit(1)
-                                    Text(account.url).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(account.isStatic
+                                         ? L10n.text("Fester Wert: %1$@", account.latest.map { DisplayFormat.count($0.count) } ?? "—")
+                                         : account.url)
+                                        .font(.system(size: 10)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
                                 }
                                 Spacer(minLength: 8)
-                                Toggle("Account aktiv", isOn: Binding(
+                                Toggle(L10n.text("Account aktiv"), isOn: Binding(
                                     get: { store.accounts.first(where: { $0.id == account.id })?.enabled ?? false },
                                     set: { store.setEnabled(account.id, $0) }
                                 )).labelsHidden().toggleStyle(.switch).controlSize(.small)
-                                    .accessibilityLabel("\(account.displayName) aktiv")
+                                    .accessibilityLabel(L10n.text("%1$@ aktiv", account.displayName))
                             }
                             HStack(spacing: 13) {
-                                Button("Bearbeiten") { draft = AccountDraft(account: account) }
-                                if account.useSession {
-                                    Label("Angemeldet", systemImage: "lock.fill").foregroundStyle(glassTeal)
-                                    Button("Abmelden") { store.forgetSession(account) }
-                                } else {
-                                    Button("Anmelden …") { store.beginLogin(account) }
+                                Button(L10n.text("Bearbeiten")) { draft = AccountDraft(account: account) }
+                                if !account.isStatic, account.useSession {
+                                    Label(L10n.text("Angemeldet"), systemImage: "lock.fill").foregroundStyle(glassTeal)
+                                    Button(L10n.text("Abmelden")) { store.forgetSession(account) }
+                                } else if !account.isStatic {
+                                    Button(L10n.text("Anmelden …")) { store.beginLogin(account) }
                                 }
                                 Spacer()
                                 Button(role: .destructive) { removingAccount = account } label: {
-                                    Image(systemName: "trash").accessibilityLabel("\(account.displayName) entfernen")
+                                    Image(systemName: "trash").accessibilityLabel(L10n.text("%1$@ entfernen", account.displayName))
                                 }
                             }.buttonStyle(.link).font(.system(size: 10))
                         }.padding(14).disabled(store.isBusy || store.storageIssue != nil)
@@ -472,37 +491,43 @@ struct SettingsView: View {
                     }
                 }.glassCard(radius: 14)
             }
-            Text("Eine Anmeldung ist nur nötig, wenn die Plattform ihre Zahl nicht öffentlich zeigt. Sie wird in einem separaten Browserfenster durchgeführt.")
+            Text(L10n.text("Eine Anmeldung ist nur nötig, wenn die Plattform ihre Zahl nicht öffentlich zeigt. Sie wird in einem separaten Browserfenster durchgeführt."))
                 .font(.system(size: 10)).foregroundStyle(.secondary).lineSpacing(2)
         }
     }
 
+    private var languageSection: some View {
+        HStack {
+            Label(L10n.text("Sprache"), systemImage: "globe")
+                .font(.system(size: 12, weight: .medium))
+            Spacer()
+            Picker(L10n.text("Sprache"), selection: Binding(
+                get: { store.language }, set: { store.setLanguage($0) }
+            )) {
+                ForEach(AppLanguage.allCases) { language in
+                    Text(language.displayName).tag(language)
+                }
+            }.labelsHidden().frame(width: 165)
+        }.padding(17).glassCard(radius: 14)
+            .disabled(store.storageIssue != nil)
+    }
+
     private var automationSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("AKTUALISIERUNG & DOCK").font(.system(size: 10, weight: .semibold)).tracking(1.3).foregroundStyle(.secondary)
+            Text(L10n.text("AKTUALISIERUNG")).font(.system(size: 10, weight: .semibold)).tracking(1.3).foregroundStyle(.secondary)
             VStack(spacing: 16) {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Automatisch aktualisieren").font(.system(size: 12, weight: .medium))
-                        Text("Solange CloutDock läuft.").font(.system(size: 10)).foregroundStyle(.secondary)
+                        Text(L10n.text("Automatisch aktualisieren")).font(.system(size: 12, weight: .medium))
+                        Text(L10n.text("Solange CloutDock läuft.")).font(.system(size: 10)).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Picker("Aktualisierungsintervall", selection: Binding(get: { store.refreshInterval }, set: { store.setInterval($0) })) {
+                    Picker(L10n.text("Aktualisierungsintervall"), selection: Binding(get: { store.refreshInterval }, set: { store.setInterval($0) })) {
                         ForEach(AppStore.intervals.indices, id: \.self) { index in
                             Text(AppStore.intervals[index].label).tag(AppStore.intervals[index].seconds)
                         }
                     }.labelsHidden().frame(width: 165)
                 }
-                Divider()
-                Toggle(isOn: Binding(get: { store.showDockBadge }, set: { store.setDockBadge($0) })) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Gesamtzahl im Dock").font(.system(size: 12, weight: .medium))
-                        Text("≈ für ungenaue Summen · Punkt bei fehlenden oder veralteten Werten")
-                            .font(.system(size: 10)).foregroundStyle(.secondary)
-                    }
-                }.toggleStyle(.switch).controlSize(.small)
-                    .accessibilityLabel("Gesamtzahl im Dock anzeigen")
-                    .accessibilityHint("Ungefähre Summen werden mit einem Ungefähr-Zeichen markiert; fehlende oder veraltete Werte mit einem Punkt.")
             }.padding(17).glassCard(radius: 14)
             .disabled(store.storageIssue != nil)
         }
@@ -510,11 +535,11 @@ struct SettingsView: View {
 
     private var storageSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Auf deinem Mac gespeichert", systemImage: "internaldrive")
+            Label(L10n.text("Auf deinem Mac gespeichert"), systemImage: "internaldrive")
                 .font(.system(size: 11, weight: .medium))
-            Text("Profiladressen, Einstellungen und bis zu 365 Tage Messwerte bleiben lokal. Bei einer Anmeldung speichert Fetchary Sitzungscookies in einem geschützten lokalen Ordner. Diese Dateien sind nicht verschlüsselt.")
+            Text(L10n.text("Accounts, Einstellungen und gespeicherte Werte bleiben lokal. Bei einer Anmeldung speichert Fetchary Sitzungscookies in einem geschützten lokalen Ordner. Diese Dateien sind nicht verschlüsselt."))
                 .font(.system(size: 10)).foregroundStyle(.secondary).lineSpacing(3)
-            Button("Datenordner öffnen") { store.openDataFolder() }.buttonStyle(.link).font(.system(size: 10))
+            Button(L10n.text("Datenordner öffnen")) { store.openDataFolder() }.buttonStyle(.link).font(.system(size: 10))
         }.padding(.horizontal, 2)
     }
 }
@@ -526,44 +551,80 @@ struct AccountEditor: View {
     @ViewState<AccountDraft> private var draft: AccountDraft
     @ViewState<String?> private var validation: String? = nil
     @ViewState<Bool> private var saving = false
-    @FocusState private var urlFocused: Bool
+    @FocusState private var nameFocused: Bool
 
     init(initial: AccountDraft) { _draft = ViewState(initialValue: initial) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text(draft.editingID == nil ? "Account hinzufügen" : "Account bearbeiten")
+            Text(draft.editingID == nil ? L10n.text("Account hinzufügen") : L10n.text("Account bearbeiten"))
                 .font(.system(size: 21, weight: .semibold))
             VStack(alignment: .leading, spacing: 8) {
-                Text("Plattform").font(.system(size: 12, weight: .medium))
-                Picker("Plattform", selection: $draft.platform) {
+                Text(L10n.text("Plattform")).font(.system(size: 12, weight: .medium))
+                Picker(L10n.text("Plattform"), selection: $draft.platform) {
                     ForEach(SocialPlatform.allCases) { platform in Text(platform.name).tag(platform) }
                 }.labelsHidden()
+                    .onChange(of: draft.platform) { _, platform in
+                        draft.profileKind = platform.defaultProfileKind
+                        validation = nil
+                    }
+            }
+            if draft.platform == .manual {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L10n.text("Name")).font(.system(size: 12, weight: .medium))
+                    TextField(L10n.text("Zum Beispiel: Newsletter"), text: $draft.label)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($nameFocused)
+                        .accessibilityLabel(L10n.text("Name"))
+                        .onChange(of: draft.label) { _, _ in validation = nil }
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L10n.text("Fester Wert")).font(.system(size: 12, weight: .medium))
+                    TextField(L10n.text("Zum Beispiel: 1250"), text: $draft.staticCount)
+                        .textFieldStyle(.roundedBorder).monospacedDigit()
+                        .disableAutocorrection(true)
+                        .accessibilityLabel(L10n.text("Fester Wert"))
+                        .onChange(of: draft.staticCount) { _, _ in validation = nil }
+                    Text(L10n.text("Dieser Wert bleibt unverändert und wird nicht automatisch abgerufen."))
+                        .font(.system(size: 10)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+            if draft.platform.profileKinds.count > 1 {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L10n.text("Profiltyp")).font(.system(size: 12, weight: .medium))
+                    Picker(L10n.text("Profiltyp"), selection: $draft.profileKind) {
+                        ForEach(draft.platform.profileKinds) { kind in
+                            Text(kind.displayName).tag(kind)
+                        }
+                    }.labelsHidden()
+                        .onChange(of: draft.profileKind) { _, _ in validation = nil }
+                }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Profil-URL").font(.system(size: 12, weight: .medium))
-                TextField(draft.platform.exampleURL, text: $draft.url)
+                Text(profileNameLabel).font(.system(size: 12, weight: .medium))
+                TextField(draft.platform.exampleProfileName(for: draft.profileKind), text: $draft.profileName)
                     .textFieldStyle(.roundedBorder)
                     .disableAutocorrection(true)
-                    .focused($urlFocused)
-                    .accessibilityLabel("Profil-URL")
-                Text("Verwende die Adresse deines Profils oder Kanals.")
-                    .font(.system(size: 10)).foregroundStyle(.secondary)
+                    .focused($nameFocused)
+                    .accessibilityLabel(profileNameLabel)
+                    .onChange(of: draft.profileName) { _, _ in validation = nil }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Bezeichnung (optional)").font(.system(size: 12, weight: .medium))
-                TextField("Zum Beispiel: Mein persönlicher Account", text: $draft.label).textFieldStyle(.roundedBorder)
-                    .accessibilityLabel("Bezeichnung, optional")
+                Text(L10n.text("Bezeichnung (optional)")).font(.system(size: 12, weight: .medium))
+                TextField(L10n.text("Zum Beispiel: Mein persönlicher Account"), text: $draft.label).textFieldStyle(.roundedBorder)
+                    .accessibilityLabel(L10n.text("Bezeichnung, optional"))
             }
-            if draft.editingID != nil {
-                Text("Wenn du die Profiladresse änderst, beginnt eine neue Messreihe. Eine vorhandene Anmeldung des alten Profils wird entfernt.")
+            }
+            if draft.editingID != nil && draft.platform != .manual {
+                Text(L10n.text("Wenn du den Account wechselst, beginnt eine neue Messreihe. Eine vorhandene Anmeldung des alten Accounts wird entfernt."))
                     .font(.system(size: 10)).foregroundStyle(.secondary)
             }
             if let validation { Text(validation).font(.system(size: 11)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
             HStack {
                 Spacer()
-                Button("Abbrechen") { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
-                Button(saving ? "Speichert …" : "Speichern") {
+                Button(L10n.text("Abbrechen")) { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
+                Button(saving ? L10n.text("Speichert …") : L10n.text("Speichern")) {
                     saving = true
                     Task {
                         do { try await store.save(draft); dismiss() }
@@ -572,12 +633,19 @@ struct AccountEditor: View {
                     }
                 }
                 .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-                .disabled(saving || draft.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(saving || (draft.platform == .manual
+                    ? draft.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.staticCount.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    : draft.profileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
             }
         }
         .padding(28).frame(width: 470).tint(glassAccent)
         .background(Color(nsColor: .windowBackgroundColor))
-        .onAppear { urlFocused = true }
+        .environment(\.locale, L10n.locale)
+        .onAppear { nameFocused = true }
+    }
+
+    private var profileNameLabel: String {
+        draft.platform == .youtube && draft.profileKind == .channel ? L10n.text("Kanal-ID") : L10n.text("Benutzer- oder Kanalname")
     }
 }
 
@@ -591,22 +659,25 @@ private struct LoginOverlay: View {
             VStack(spacing: 17) {
                 Image(systemName: "person.crop.circle.badge.checkmark")
                     .font(.system(size: 32, weight: .light)).foregroundStyle(glassAccent)
-                Text("Anmelden: \(flow.accountName)").font(.system(size: 18, weight: .semibold))
+                    .accessibilityHidden(true)
+                Text(L10n.text("Anmelden: %1$@", flow.accountName)).font(.system(size: 18, weight: .semibold))
                 if !flow.ready {
                     ProgressView().controlSize(.small)
-                    Text("Das Browserfenster wird geöffnet …").font(.system(size: 12)).foregroundStyle(.secondary)
+                        .accessibilityLabel(L10n.text("Das Browserfenster wird geöffnet …"))
+                    Text(L10n.text("Das Browserfenster wird geöffnet …")).font(.system(size: 12)).foregroundStyle(.secondary)
                 } else if flow.confirmed {
                     ProgressView().controlSize(.small)
-                    Text("Sitzung wird lokal gespeichert …").font(.system(size: 12)).foregroundStyle(.secondary)
+                        .accessibilityLabel(L10n.text("Sitzung wird lokal gespeichert …"))
+                    Text(L10n.text("Sitzung wird lokal gespeichert …")).font(.system(size: 12)).foregroundStyle(.secondary)
                 } else {
-                    Text("Melde dich im geöffneten Browser an. Bestätige erst hier, wenn dein Profil dort sichtbar ist.")
+                    Text(L10n.text("Melde dich im geöffneten Browser an. Bestätige erst hier, wenn dein Profil dort sichtbar ist."))
                         .font(.system(size: 12)).foregroundStyle(.secondary).multilineTextAlignment(.center).lineSpacing(3)
-                    Text("Das Speichern einer Sitzung garantiert nicht, dass die Plattform ihre Followerzahl freigibt.")
+                    Text(L10n.text("Das Speichern einer Sitzung garantiert nicht, dass die Plattform ihre Followerzahl freigibt."))
                         .font(.system(size: 10)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
                 HStack(spacing: 12) {
-                    Button("Abbrechen") { store.cancelLogin() }.keyboardShortcut(.cancelAction)
-                    Button("Anmeldung abgeschlossen") { store.confirmLogin() }
+                    Button(L10n.text("Abbrechen")) { store.cancelLogin() }.keyboardShortcut(.cancelAction)
+                    Button(L10n.text("Anmeldung abgeschlossen")) { store.confirmLogin() }
                         .buttonStyle(.borderedProminent).disabled(!flow.ready || flow.confirmed)
                         .keyboardShortcut(.defaultAction)
                 }.padding(.top, 4)

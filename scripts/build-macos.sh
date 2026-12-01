@@ -54,6 +54,26 @@ trap 'rm -rf "$CLOUTDOCK_STAGE_DIR"' EXIT
 CLOUTDOCK_APP="$CLOUTDOCK_STAGE_DIR/CloutDock.app"
 mkdir -p "$CLOUTDOCK_APP/Contents/MacOS/runtime" "$CLOUTDOCK_APP/Contents/Resources/engine"
 cp "$CLOUTDOCK_BINARY_DIR/CloutDock" "$CLOUTDOCK_APP/Contents/MacOS/CloutDock"
+# SwiftPM's generated Bundle.module locates this bundle in Contents/Resources.
+CLOUTDOCK_BRAND_BUNDLE="$CLOUTDOCK_BINARY_DIR/CloutDock_CloutDock.bundle"
+CLOUTDOCK_BRAND_ASSETS="$CLOUTDOCK_BRAND_BUNDLE/Contents/Resources/BrandAssets"
+if [[ ! -d "$CLOUTDOCK_BRAND_ASSETS" ]]; then
+  printf '%s\n' 'Die lokalen Plattformlogos fehlen im SwiftPM-Build.' >&2
+  exit 1
+fi
+for CLOUTDOCK_PLATFORM in instagram tiktok linkedin youtube x threads twitch github telegram; do
+  if [[ ! -s "$CLOUTDOCK_BRAND_ASSETS/$CLOUTDOCK_PLATFORM.pdf" ]]; then
+    printf '%s\n' "Das Plattformlogo fehlt: $CLOUTDOCK_PLATFORM" >&2
+    exit 1
+  fi
+done
+for CLOUTDOCK_LANGUAGE in de en es; do
+  if [[ ! -s "$CLOUTDOCK_BRAND_BUNDLE/Contents/Resources/$CLOUTDOCK_LANGUAGE.lproj/Localizable.strings" ]]; then
+    printf '%s\n' "Die Übersetzungen fehlen: $CLOUTDOCK_LANGUAGE" >&2
+    exit 1
+  fi
+done
+/usr/bin/ditto "$CLOUTDOCK_BRAND_BUNDLE" "$CLOUTDOCK_APP/Contents/Resources/CloutDock_CloutDock.bundle"
 cp "$CLOUTDOCK_RUNTIME_DIR/bin/node" "$CLOUTDOCK_APP/Contents/MacOS/runtime/node"
 cp "$CLOUTDOCK_PROJECT_DIR/Resources/Info.plist" "$CLOUTDOCK_APP/Contents/Info.plist"
 cp "$CLOUTDOCK_PROJECT_DIR/LICENSE" "$CLOUTDOCK_APP/Contents/Resources/LICENSE"

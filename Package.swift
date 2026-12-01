@@ -3,10 +3,12 @@ import PackageDescription
 
 let package = Package(
     name: "CloutDock",
+    defaultLocalization: "en",
     platforms: [.macOS(.v14)],
     products: [.executable(name: "CloutDock", targets: ["CloutDock"])],
     targets: [
-        .executableTarget(name: "CloutDock", path: "Sources/CloutDock"),
-        .testTarget(name: "CloutDockTests", dependencies: ["CloutDock"], path: "tests/CloutDockTests")
+        .systemLibrary(name: "CSQLite", path: "Sources/CSQLite"),
+        .executableTarget(name: "CloutDock", dependencies: ["CSQLite"], path: "Sources/CloutDock", resources: [.copy("BrandAssets"), .process("Localization")]),
+        .testTarget(name: "CloutDockTests", dependencies: ["CloutDock", "CSQLite"], path: "tests/CloutDockTests")
     ]
 )

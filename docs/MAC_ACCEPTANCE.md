@@ -1,55 +1,54 @@
 # Mac-Abnahme
 
-Stand: 29. November 2026. Häkchen beziehen sich nur auf tatsächlich ausgeführte Prüfungen; Umfang und Belege stehen in [VALIDATION.md](VALIDATION.md).
+Stand: 30. November 2026. Aktuelles Ziel ist die **Menüleisten-App mit Popover**, nicht der frühere Dock-Prototyp. Umfang und Belege stehen in [VALIDATION.md](VALIDATION.md).
 
-## Build und Start
+## Build und Menüleisten-Modus
 
-- [x] `bash scripts/build-macos.sh` auf Apple Silicon ausgeführt, ad hoc signierte App erzeugt.
-- [x] `dist/CloutDock.app` geöffnet, Erststart leer.
-- [x] LaunchServices/Finder-Start mit Arbeitsverzeichnis `/` und gebündelte Worker-Abfrage aus `/tmp`.
-- [x] Bundle-Verifikation, private Runtime und Browser, vollständige Signaturprüfung.
-- [x] Native Hell-/Dunkelansicht, Transparenz reduzieren und erhöhter Kontrast; Systemzustand danach wiederhergestellt.
-- [ ] Tatsächlicher Start auf macOS 14 und Intel.
+- [x] Vollständiger Build auf Apple Silicon; ad hoc signierte `dist/CloutDock.app` erzeugt und Signatur geprüft.
+- [x] Reguläre App nach Neustart mit `LSUIElement = true` und LaunchServices-Typ `UIElement` beobachtet.
+- [x] Status-Item mit dauerhaftem, vollständigem Gesamtwert implementiert; alte Badge-Präferenz blendet ihn nicht aus.
+- [x] Null, unbekannte Werte, aktive/pausierte Accounts, Genauigkeit, unvollständige und veraltete Werte automatisiert geprüft.
+- [x] Menüleisten-Zahl ohne Ungefähr-Zeichen; Genauigkeitsdetails weiterhin im Tooltip/Accessibility-Text.
+- [x] Native verankerte Popover-Oberfläche geöffnet und bedient.
+- [x] Schließen des Popovers lässt den Prozess aktiv; Wiederöffnen ohne App-Neustart geprüft.
+- [x] Beenden-Knopf im Popover beendet die Test-App.
+- [ ] Menüleisten-Zahl und direkter Klick sowie Kontextmenü physisch prüfen (Computer-Use-Zugriff ohne Popover derzeit nicht verfügbar).
+- [ ] Alle Tastaturwege und VoiceOver prüfen.
+- [ ] Start und Darstellung auf Intel/macOS 14.
 
-## Accounts und Messwerte
+## Accounts, Daten und Abrufe
 
-- [x] GitHub hinzugefügt, echte 76 Follower, unbekannte Genauigkeit korrekt markiert.
-- [x] Bezeichnung bearbeitet, Identität/Messreihe erhalten; pausiert und reaktiviert.
-- [x] Ungültige Repository-Adresse im nativen Editor zurückgewiesen.
-- [x] Gemeinsame 45 URL-Fälle in Swift und Node, einschließlich Duplikatgrundlage, Tracking und Aliasen.
-- [x] Null, unbekannt, fachlich getrennte Abonnenten und exakte Vergleichsbasis offline getestet.
-- [x] Messwerte, Einstellungen und Pause nach App-Neustart wiederhergestellt.
-- [x] Account nativ entfernt; keine Test-Accounts/Sitzungen bleiben zurück.
-- [ ] Geänderte Profilidentität mit zuvor authentifizierter Sitzung nativ prüfen.
-- [ ] Weitere Plattformen mit eigenen Accounts live prüfen.
-
-## Fehler, Anmeldung und Prozesse
-
-- [x] Native kontrollierte Abrufstörung erhält alte Zahl und Originalzeit; tatsächliche Erholung nach Wiederherstellung erfolgreich.
-- [x] Nativer Login öffnet gebündelten Browser, Bereitschaft erreicht App während laufenden Workers.
-- [x] Nativer Abbruch speichert keine Sitzung.
-- [x] Chrome-Integration: Browser-Schließen, SIGTERM, Test-Deadline, anonyme explizite Bestätigung, private Dateirechte, bestehende Sitzung bei Abbruch erhalten und Logout.
-- [x] Mehrfaches Aktualisieren nativ bedient; Subprozess-Tests sichern Abschluss und Bereinigung vor nächster Operation.
-- [x] `⌘Q` während Login beendet App und eigene Node-/Chrome-Prozesse; Null-Prozesszählung geprüft.
-- [x] Absturz mit weiterlaufender Browser-/Renderergruppe durch tatsächliche Subprozess-Tests geprüft.
-- [x] Beschädigte/inkompatible Daten und fehlgeschlagene Schreibvorgänge offline geprüft; Dateien bleiben erhalten.
-- [ ] Anmeldung mit Nutzer-Zugangsdaten, anschließendem authentifiziertem Abruf und erneuter Sitzung prüfen.
+- [x] Namenseingabe bildet automatisch die passende URL; vorhandene Untertypen/Identitäten bleiben erhalten.
+- [x] 45 gemeinsame URL-Fixtures und sechs zusätzliche Namensprüfungen erfolgreich.
+- [x] GitHub im Popover hinzugefügt, echte 76 Follower abgerufen.
+- [x] Einstellungen und Account-Editor funktionieren im Popover; alte Dock-Einstellung entfernt.
+- [x] Reduzierte Übersicht ohne die entfernten Summen-/Kennzahl-/Stand- und Account-Abdeckungszeilen geprüft.
+- [x] Echte Plattformlogos mit Originalfarben lokal gebündelt; alle neun Assets in Hell/Dunkel betrachtet und die vorhandenen Accounts im nativen Popover/Einstellungen geprüft.
+- [x] Alle sieben beim jüngsten Logo-Update vorgefundenen Accounts und Messreihen erhalten.
+- [x] Alle vier regulären Nutzer-Accounts und bisherigen Messwerte nach dem jüngsten Neustart erhalten.
+- [x] Beschädigte Daten, private Dateirechte, fehlgeschlagene Schreibvorgänge und Rollback automatisiert geprüft.
+- [x] Fehlgeschlagener Abruf erhält den vorherigen Messwert und Originalzeitpunkt; echte Erholung geprüft.
+- [x] Instagram-Capture-Fehler und abweichendes Geräteprofil behoben; 1.056 öffentliche Follower wie in der funktionierenden CLI im nativen Popover abgerufen.
+- [ ] Erfolgreiche authentifizierte Abfragen der tatsächlich benötigten Plattformen prüfen.
+- [ ] Profilidentitätswechsel mit zuvor authentifizierter Sitzung nativ prüfen.
 - [ ] Echten Offline-/Online-Wechsel prüfen.
 
-## Dock und Lebenszyklus
+## Prozesse, Automatik und Darstellung
 
-- [x] Fenster-Schließen lässt App aktiv; Reopen über Finder öffnet dieselbe Übersicht.
-- [x] `⌘,`, `⌘R` und `⌘Q` bedient.
-- [x] Badge-Präferenz geändert und nach Neustart wiederhergestellt; Berechnung im Quellcode geprüft.
-- [ ] Badge selbst im Dock visuell prüfen: ungefähre, unvollständige und veraltete Summen sowie Ein-/Ausblenden.
-- [ ] Tatsächlichen Dock-Klick und Dock-Menü Übersicht/Aktualisieren/Einstellungen prüfen.
-- [ ] Automatische Aktualisierung nach echtem Intervall bei geschlossenem Fenster prüfen.
-- [ ] Sleep/Wake ohne überlappende Abrufe prüfen.
-- [ ] VoiceOver und vollständige Tastaturnavigation prüfen.
+- [x] 43 Swift-Tests und zuletzt 36 Node-Tests erfolgreich.
+- [x] Threads-CLI-Parität: 1.500 gerundete öffentliche Follower im gepinnten und gebündelten Worker sowie in der regulären gespeicherten App-Messung; acht Accounts und alte Messwerte erhalten.
+- [x] Deutsche Tausenderpunkte ab 1.000, mehrere Gruppen und negative Differenzen geprüft; reale Übersicht zeigt 1.056 / 15.655 / 23.278.
+- [x] Deutsch/Englisch/Spanisch in der nativen App sofort gewechselt; Menüs, Zahlen und Editorvalidierung folgen der Auswahl.
+- [x] Auswahl nach Neustart wiederhergestellt; alte Dateien ohne Sprache, Persistenz-Rollback und alle 630 Übersetzungseinträge automatisiert geprüft.
+- [x] Begrenzte Ausgaben, unmittelbare Login-Meldungen, Bereinigungswartezeit, Deadlines und Worker-Absturz mit Browser-/Renderergruppen getestet.
+- [x] Chrome-Lebensdauer ohne Zugangsdaten geprüft; echte Anmeldung auf Nutzerwunsch ausgelassen.
+- [ ] Login-/Bestätigungs-/Abbruch-Dialog vollständig im neuen Popover wiederholen.
+- [ ] Echte Intervall-Aktualisierung bei geschlossenem Popover und Sleep/Wake prüfen.
+- [ ] Hell/Dunkel, reduzierte Transparenz und erhöhter Kontrast im neuen Popover vollständig wiederholen; vorheriger Fenster-Aufbau wurde geprüft.
 
 ## Öffentliche Veröffentlichung
 
 - [ ] Developer-ID-Signierung und passende Runtime-Entitlements.
-- [ ] Eingebettete Node-/Browserkomponenten für Release signieren und notarisiert prüfen.
+- [ ] Node-/Browserkomponenten für Release signieren und notarisiert prüfen.
 - [ ] Apple-Silicon-/Intel- und macOS-14-Matrix abnehmen.
 - [ ] Release-Lizenzen und Update-Prozess abschließend prüfen.
