@@ -96,13 +96,13 @@ final class MenuBarSummaryTests: XCTestCase {
         let storage = StatePersistence(directory: directory)
         try storage.prepareDirectory()
         let original = Data("broken state evidence".utf8)
-        try original.write(to: storage.stateURL)
+        try original.write(to: storage.databaseURL)
         await MainActor.run {
             let store = AppStore(supportDirectory: directory)
             XCTAssertEqual(store.menuBarTitle, "—")
             XCTAssertTrue(store.menuBarAccessibilityLabel.contains("nicht lesbar"))
         }
-        XCTAssertEqual(try Data(contentsOf: storage.stateURL), original)
+        XCTAssertEqual(try Data(contentsOf: storage.databaseURL), original)
     }
 
     private func presentation(_ accounts: [SocialAccount], secondsLater: TimeInterval = 10) -> MenuBarSummary {

@@ -5,14 +5,11 @@ import Foundation
 /// Native, normalized storage. Every snapshot and its optional fetch attempt
 /// commit together; unchanged measurement rows are retained rather than rewritten.
 struct StatePersistence {
-    static let maxBytes = 200 * 1024 * 1024 // Legacy JSON import bound.
     static let intervals: [TimeInterval] = [1_800, 3_600, 21_600, 86_400]
     private static let applicationID = 0x434C4454 // CLDT
     private static let databaseVersion = 1
     let directory: URL
     var databaseURL: URL { directory.appendingPathComponent("cloutdock.sqlite") }
-    var stateURL: URL { databaseURL }
-    var legacyStateURL: URL { directory.appendingPathComponent("state.json") }
 
     func prepareDirectory() throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
@@ -98,25 +95,12 @@ struct StatePersistence {
         .message(L10n.text("Die gespeicherte Version oder ihre Einstellungen sind ungültig."))
     }
 
-    /// An existing database is authoritative. Never fall back to JSON when it
-    /// is corrupt, empty, from another app, or from a newer schema version.
+    /// Only create an empty database when none exists. An existing database is
+    /// authoritative, including when its schema or contents cannot be opened.
     private func ensureDatabase() throws {
         try prepareDirectory()
         guard !FileManager.default.fileExists(atPath: databaseURL.path) else { return }
-        var initial = SavedState()
-        let importing = FileManager.default.fileExists(atPath: legacyStateURL.path)
-        if importing {
-            let size = try FileManager.default.attributesOfItem(atPath: legacyStateURL.path)[.size] as? NSNumber
-            guard let size, size.int64Value <= Int64(Self.maxBytes) else { throw Self.invalidState() }
-            let data = try Data(contentsOf: legacyStateURL, options: .mappedIfSafe)
-            guard data.count <= Self.maxBytes else { throw Self.invalidState() }
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            initial = try decoder.decode(SavedState.self, from: data)
-            if initial.refreshInterval == 900 { initial.refreshInterval = 1_800 }
-            try Self.validate(initial)
-        }
-        let staging = directory.appendingPathComponent(".cloutdock-import-\(UUID().uuidString).sqlite")
+        let staging = directory.appendingPathComponent(".cloutdock-create-\(UUID().uuidString).sqlite")
         let descriptor = Darwin.open(staging.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, mode_t(0o600))
         guard descriptor >= 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
         Darwin.close(descriptor)
@@ -128,18 +112,7 @@ struct StatePersistence {
             let database = try SQLiteDatabase(url: staging)
             try database.transaction {
                 try database.execute(Self.schema)
-                try writeSnapshot(initial, previous: SavedState(), database: database)
-                if importing {
-                    for account in initial.accounts where account.platform.rawValue != "static" {
-                        for sample in account.samples {
-                            let attempt = FetchAttempt(accountID: account.id, attemptedAt: sample.date, interval: nil,
-                                count: sample.count, metric: sample.metric, approximate: sample.approximate,
-                                status: .available, reason: nil, source: sample.source, measuredAt: sample.date)
-                            try insertAttempt(attempt, database: database)
-                        }
-                    }
-                    try database.execute("UPDATE settings SET legacy_imported = 1 WHERE singleton = 1")
-                }
+                try writeSnapshot(SavedState(), previous: SavedState(), database: database)
             }
             database.close()
         }
@@ -306,8 +279,7 @@ struct StatePersistence {
             singleton INTEGER PRIMARY KEY CHECK(singleton=1), state_version INTEGER NOT NULL CHECK(state_version=1),
             refresh_interval REAL NOT NULL CHECK(refresh_interval IN (1800,3600,21600,86400)),
             show_dock_badge INTEGER NOT NULL CHECK(show_dock_badge IN (0,1)), last_refresh_at REAL,
-            language TEXT CHECK(language IS NULL OR language IN ('system','de','en','es')),
-            legacy_imported INTEGER NOT NULL DEFAULT 0 CHECK(legacy_imported IN (0,1))
+            language TEXT CHECK(language IS NULL OR language IN ('system','de','en','es'))
         ) STRICT;
         CREATE TABLE accounts(
             id TEXT PRIMARY KEY NOT NULL, platform TEXT NOT NULL CHECK(platform IN ('instagram','tiktok','linkedin','youtube','x','threads','twitch','github','telegram','static')),

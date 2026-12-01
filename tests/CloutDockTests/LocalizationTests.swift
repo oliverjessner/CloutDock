@@ -52,19 +52,20 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
-    func testLegacyStateWithoutLanguageLoadsWithoutRewritingAccounts() throws {
+    func testSQLiteStateWithoutLanguageUsesSystemSelection() async throws {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let persistence = StatePersistence(directory: directory)
-        try persistence.prepareDirectory()
-        let old = Data(#"{"version":1,"accounts":[],"refreshInterval":900,"showDockBadge":false}"#.utf8)
-        try persistence.prepareDirectory()
-        try old.write(to: persistence.legacyStateURL)
+        try persistence.save(SavedState(refreshInterval: 1_800, showDockBadge: false))
         let state = try persistence.load()
         XCTAssertNil(state.language)
         XCTAssertEqual(state.refreshInterval, 1_800)
         XCTAssertFalse(state.showDockBadge)
-        XCTAssertEqual(try Data(contentsOf: persistence.legacyStateURL), old)
+        await MainActor.run {
+            let store = AppStore(supportDirectory: directory)
+            XCTAssertEqual(store.language, .system)
+            XCTAssertTrue(store.accounts.isEmpty)
+        }
     }
 
     func testLanguageChangePersistsImmediatelyWithoutChangingMeasurements() async throws {
@@ -102,14 +103,14 @@ final class LocalizationTests: XCTestCase {
         try persistence.save(SavedState(language: .german))
         let store = await MainActor.run { AppStore(supportDirectory: directory) }
         let corrupt = Data("preserve this broken state".utf8)
-        try corrupt.write(to: persistence.stateURL)
+        try corrupt.write(to: persistence.databaseURL)
         await MainActor.run {
             store.setLanguage(.spanish)
             XCTAssertEqual(store.language, .german)
             XCTAssertEqual(L10n.language, .german)
             XCTAssertNotNil(store.storageIssue)
         }
-        XCTAssertEqual(try Data(contentsOf: persistence.stateURL), corrupt)
+        XCTAssertEqual(try Data(contentsOf: persistence.databaseURL), corrupt)
     }
 
     func testWorkerErrorCodesTranslateAndIgnoreUntrustedMessageText() throws {

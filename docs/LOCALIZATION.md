@@ -10,11 +10,10 @@ English is used. German follower counts use a dot for each thousands group
 (`1.056`, `15.655`, `23.277`), while German dates keep the Austrian locale.
 English/US and Spanish/Spain conventions apply to their respective languages.
 
-The setting is stored in the existing private `state.json`. Earlier schema-1
-files without a language remain readable and initially follow the system.
-Selecting a language preserves account identities, labels, sessions, refresh
-settings and measurements. A failed write rolls back the selection without
-overwriting the original state.
+The setting is stored in the private `cloutdock.sqlite` database. Selecting a
+language preserves account identities, labels, sessions, refresh settings and
+measurements. A failed transaction rolls back the selection without replacing
+the previously committed state.
 
 ## Included text
 
@@ -46,7 +45,7 @@ presented through localized descriptions.
 
 43 Swift tests and 34 engine tests passed. Localization tests cover supported
 language preference order, fallback, all 630 bundled translations and format
-arguments, legacy storage, persistence and failed-write rollback, translated
+arguments, persistence and failed-write rollback, translated
 statuses/times and error-code handling. Release catalogs were compared against
 the source catalogs; the app passed deep/strict signature verification.
 
@@ -56,7 +55,7 @@ catalog check and allowlisted `login_blocked` error-code translation.
 
 Static entries and the 30-minute option subsequently brought the catalogs to
 675 entries. All 69 Swift tests passed, including all three complete catalogs,
-static editor/error text and SQLite migration of the persisted language.
+static editor/error text and persistence of the selected language.
 
 The German count formatter is also checked at the 1,000 boundary, with multiple
 thousands groups and negative changes. Its dot grouping is independent of German

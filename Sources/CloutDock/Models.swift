@@ -364,14 +364,14 @@ struct SocialAccount: Codable, Identifiable, Equatable {
     }
 }
 
-struct SavedState: Codable {
+struct SavedState {
     var version: Int = 1
     var accounts: [SocialAccount] = []
     var refreshInterval: TimeInterval = 21_600
     // Legacy schema-1 value. Menu-bar visibility is always enabled.
     var showDockBadge: Bool = true
     var lastRefreshFinishedAt: Date?
-    // Optional for compatibility with schema-1 files created before localization.
+    // An unset selection follows the supported system language.
     var language: AppLanguage? = nil
 }
 

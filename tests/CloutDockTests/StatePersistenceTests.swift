@@ -29,7 +29,7 @@ final class StatePersistenceTests: XCTestCase {
         XCTAssertEqual(loaded.accounts, saved.accounts)
         XCTAssertEqual(loaded.refreshInterval, 1_800)
         XCTAssertFalse(loaded.showDockBadge)
-        let file = try FileManager.default.attributesOfItem(atPath: storage.stateURL.path)
+        let file = try FileManager.default.attributesOfItem(atPath: storage.databaseURL.path)
         let folder = try FileManager.default.attributesOfItem(atPath: directory.path)
         XCTAssertEqual((file[.posixPermissions] as? NSNumber)?.intValue, 0o600)
         XCTAssertEqual((folder[.posixPermissions] as? NSNumber)?.intValue, 0o700)
@@ -39,29 +39,29 @@ final class StatePersistenceTests: XCTestCase {
     func testCorruptFileCannotBeOverwritten() throws {
         let storage = StatePersistence(directory: directory)
         try storage.prepareDirectory()
-        let original = Data("{broken-json".utf8)
-        try original.write(to: storage.stateURL)
+        let original = Data("damaged SQLite database".utf8)
+        try original.write(to: storage.databaseURL)
         XCTAssertThrowsError(try storage.load())
         XCTAssertThrowsError(try storage.save(SavedState()))
-        XCTAssertEqual(try Data(contentsOf: storage.stateURL), original)
+        XCTAssertEqual(try Data(contentsOf: storage.databaseURL), original)
     }
 
     func testUnsupportedVersionIsPreserved() throws {
         let storage = StatePersistence(directory: directory)
-        try storage.prepareDirectory()
-        let original = Data("{\"version\":2,\"accounts\":[],\"refreshInterval\":21600,\"showDockBadge\":true}".utf8)
-        try original.write(to: storage.stateURL)
+        try storage.save(SavedState())
+        _ = try sql("PRAGMA user_version=2")
+        let original = try Data(contentsOf: storage.databaseURL)
         XCTAssertThrowsError(try storage.load())
         XCTAssertThrowsError(try storage.save(SavedState()))
-        XCTAssertEqual(try Data(contentsOf: storage.stateURL), original)
+        XCTAssertEqual(try Data(contentsOf: storage.databaseURL), original)
     }
 
     func testInvalidReplacementPreservesLastGoodState() throws {
         let storage = StatePersistence(directory: directory)
         try storage.save(SavedState(refreshInterval: 1_800))
-        let original = try Data(contentsOf: storage.stateURL)
+        let original = try Data(contentsOf: storage.databaseURL)
         XCTAssertThrowsError(try storage.save(SavedState(refreshInterval: 17)))
-        XCTAssertEqual(try Data(contentsOf: storage.stateURL), original)
+        XCTAssertEqual(try Data(contentsOf: storage.databaseURL), original)
     }
 
     func testDuplicateIdentityAndWrongMetricRejected() throws {
@@ -96,13 +96,13 @@ final class StatePersistenceTests: XCTestCase {
         try storage.save(SavedState())
         let store = await MainActor.run { AppStore(supportDirectory: directory) }
         let corrupt = Data("do not overwrite this evidence".utf8)
-        try corrupt.write(to: storage.stateURL)
+        try corrupt.write(to: storage.databaseURL)
         await MainActor.run {
             store.setInterval(1_800)
             XCTAssertEqual(store.refreshInterval, 21_600)
             XCTAssertNotNil(store.storageIssue)
         }
-        XCTAssertEqual(try Data(contentsOf: storage.stateURL), corrupt)
+        XCTAssertEqual(try Data(contentsOf: storage.databaseURL), corrupt)
     }
 
     func testFailedAccountSaveDoesNotClaimAccountWasSaved() async throws {
@@ -110,7 +110,7 @@ final class StatePersistenceTests: XCTestCase {
         try storage.save(SavedState())
         let store = await MainActor.run { AppStore(supportDirectory: directory) }
         let corrupt = Data("keep corrupt evidence".utf8)
-        try corrupt.write(to: storage.stateURL)
+        try corrupt.write(to: storage.databaseURL)
         var draft = AccountDraft()
         draft.platform = .github; draft.profileName = "example"
         do {
@@ -121,7 +121,7 @@ final class StatePersistenceTests: XCTestCase {
             XCTAssertTrue(store.accounts.isEmpty)
             XCTAssertFalse(store.isRefreshing)
         }
-        XCTAssertEqual(try Data(contentsOf: storage.stateURL), corrupt)
+        XCTAssertEqual(try Data(contentsOf: storage.databaseURL), corrupt)
     }
 
     func testFractionalDatesAndUnchangedHistoryRoundTripExactly() throws {
@@ -140,59 +140,31 @@ final class StatePersistenceTests: XCTestCase {
         XCTAssertEqual(try sql("SELECT id FROM samples ORDER BY id"), ids)
     }
 
-    func testLegacyJSONMigrationPreservesBytesAndOnlyObservedHistory() throws {
+    func testExistingDatabaseExtraColumnsDoNotChangeSavedData() throws {
         let storage = StatePersistence(directory: directory)
-        try storage.prepareDirectory()
-        let date = Date(timeIntervalSince1970: 1_790_000_000)
-        var account = makeAccount("legacy")
-        account.samples = [sample(0, at: date), sample(0, at: date.addingTimeInterval(60))]
-        account.lastAttemptAt = date.addingTimeInterval(120)
-        account.lastStatus = .extractionError; account.lastReason = "network_or_parser_error"
-        account.lastAttemptProducedCount = false
-        let original = try writeLegacy(SavedState(accounts: [account], refreshInterval: 900,
-            showDockBadge: false, lastRefreshFinishedAt: date.addingTimeInterval(120), language: .spanish))
-        let loaded = try storage.load()
-        XCTAssertEqual(loaded.accounts, [account])
-        XCTAssertEqual(loaded.refreshInterval, 1_800)
-        XCTAssertEqual(loaded.language, .spanish)
-        XCTAssertFalse(loaded.showDockBadge)
-        XCTAssertEqual(try Data(contentsOf: storage.legacyStateURL), original)
-        let attempts = try storage.loadAttempts(accountID: account.id)
-        XCTAssertEqual(attempts.map(\.count), [0, 0])
-        XCTAssertEqual(attempts.map(\.attemptedAt), account.samples.map(\.date))
-        XCTAssertTrue(attempts.allSatisfy { $0.interval == nil && $0.status == .available })
-        XCTAssertEqual(attempts.map(\.measuredAt), account.samples.map { Optional($0.date) })
-        XCTAssertEqual(try sql("SELECT legacy_imported FROM settings"), [["1"]])
-        _ = try storage.load()
-        XCTAssertEqual(try storage.loadAttempts(accountID: account.id), attempts)
-        XCTAssertEqual(try Data(contentsOf: storage.legacyStateURL), original)
-        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: directory.path)), ["state.json", "cloutdock.sqlite"])
+        let date = Date()
+        var account = makeAccount("existing")
+        account.samples = [sample(0, at: date)]
+        let observation = attempt(account, at: date, count: 0)
+        let saved = SavedState(accounts: [account], refreshInterval: 3_600, language: .spanish)
+        try storage.save(saved, attempt: observation)
+        _ = try sql("ALTER TABLE settings ADD COLUMN unused_previous_field INTEGER NOT NULL DEFAULT 1")
+        XCTAssertEqual(try storage.load().accounts, saved.accounts)
+        try storage.save(saved)
+        XCTAssertEqual(try storage.loadAttempts(accountID: account.id), [observation])
+        XCTAssertEqual(try sql("SELECT unused_previous_field FROM settings"), [["1"]])
+        XCTAssertEqual(try sql("PRAGMA user_version"), [["1"]])
     }
 
-    func testCorruptOrUnknownLegacyJSONDoesNotPublishDatabase() throws {
-        let storage = StatePersistence(directory: directory)
-        try storage.prepareDirectory()
-        for bytes in [Data("{broken".utf8), try encodedLegacy(SavedState(version: 2)),
-                      try encodedLegacy(SavedState(refreshInterval: 17))] {
-            try bytes.write(to: storage.legacyStateURL)
-            XCTAssertThrowsError(try storage.load())
-            XCTAssertFalse(FileManager.default.fileExists(atPath: storage.databaseURL.path))
-            XCTAssertEqual(try Data(contentsOf: storage.legacyStateURL), bytes)
-            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["state.json"])
-        }
-    }
-
-    func testExistingDatabaseIsAuthoritativeAndUnknownSchemaFailsClosed() throws {
+    func testOtherApplicationDatabaseIsPreserved() throws {
         let storage = StatePersistence(directory: directory)
         try storage.save(SavedState(refreshInterval: 3_600))
-        let legacy = try writeLegacy(SavedState(refreshInterval: 900))
         XCTAssertEqual(try storage.load().refreshInterval, 3_600)
-        _ = try sql("PRAGMA user_version=99")
+        _ = try sql("PRAGMA application_id=1234")
         let database = try Data(contentsOf: storage.databaseURL)
         XCTAssertThrowsError(try storage.load())
         XCTAssertThrowsError(try storage.save(SavedState()))
         XCTAssertEqual(try Data(contentsOf: storage.databaseURL), database)
-        XCTAssertEqual(try Data(contentsOf: storage.legacyStateURL), legacy)
     }
 
     func testAppendAndFrontPruningKeepExistingSampleRows() throws {
@@ -303,18 +275,6 @@ final class StatePersistenceTests: XCTestCase {
                      metric: account.platform.metric, approximate: count == nil ? nil : false,
                      status: status, reason: count == nil ? "not_exposed" : nil,
                      source: count == nil ? nil : "followerCount", measuredAt: count == nil ? nil : date)
-    }
-    private func encodedLegacy(_ saved: SavedState) throws -> Data {
-        let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
-        return try encoder.encode(saved)
-    }
-    @discardableResult
-    private func writeLegacy(_ saved: SavedState) throws -> Data {
-        let storage = StatePersistence(directory: directory)
-        try storage.prepareDirectory()
-        let bytes = try encodedLegacy(saved)
-        try bytes.write(to: storage.legacyStateURL)
-        return bytes
     }
     @discardableResult
     private func sql(_ text: String) throws -> [[String?]] {
