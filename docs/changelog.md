@@ -1,5 +1,9 @@
 # 0.1.0
 
+- Replace the 15-minute refresh option with 30 minutes and migrate existing selections.
+- Store accounts, settings, measurements and each completed fetch atomically in local SQLite; preserve the legacy JSON during migration and retain equal/error observations for later trend comparisons.
+- Add editable static entries with a name and fixed count, included in totals without automatic fetching.
+
 - Open LinkedIn's sign-in page directly so blocked anonymous profile navigation no longer closes the login browser; report login blocks clearly in all three languages.
 - Deliver worker notifications on the main actor to prevent unsafe login UI callbacks.
 

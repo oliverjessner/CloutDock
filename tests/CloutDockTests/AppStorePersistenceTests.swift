@@ -1,4 +1,5 @@
 import Darwin
+import CSQLite
 import Foundation
 import XCTest
 @testable import CloutDock
@@ -21,6 +22,32 @@ final class AppStorePersistenceTests: XCTestCase {
                 if let value = old[key] { setenv(key, value, 1) }
                 else { unsetenv(key) }
             }
+        }
+    }
+
+    private func nodeExecutable() throws -> String {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let candidates = [ProcessInfo.processInfo.environment["CLOUTDOCK_TEST_NODE"],
+            root.appendingPathComponent(".cache/node-v26.13.1-darwin-arm64/bin/node").path,
+            root.appendingPathComponent(".cache/node-v26.13.1-darwin-x64/bin/node").path,
+            "/opt/homebrew/bin/node", "/usr/local/bin/node"].compactMap { $0 }
+        guard let node = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
+            throw XCTSkip("Node is needed for the local fetch integration test")
+        }
+        return node
+    }
+
+    private func executeSQL(_ sql: String, at url: URL) throws {
+        var database: OpaquePointer?
+        let opened = sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READWRITE, nil)
+        defer { sqlite3_close(database) }
+        guard opened == SQLITE_OK else { throw NSError(domain: "SQLiteTest", code: Int(opened)) }
+        var detail: UnsafeMutablePointer<CChar>?
+        let result = sqlite3_exec(database, sql, nil, nil, &detail)
+        defer { sqlite3_free(detail) }
+        guard result == SQLITE_OK else {
+            throw NSError(domain: "SQLiteTest", code: Int(result),
+                          userInfo: [NSLocalizedDescriptionKey: detail.map { String(cString: $0) } ?? "SQL fixture failed"])
         }
     }
 
@@ -80,14 +107,7 @@ final class AppStorePersistenceTests: XCTestCase {
     @MainActor
     func testEveryCompletedFetchCommitsBeforeNextAccountAndRetainsEqualAndFailedObservations() async throws {
         let directory = try temporaryDirectory()
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let candidates = [ProcessInfo.processInfo.environment["CLOUTDOCK_TEST_NODE"],
-            root.appendingPathComponent(".cache/node-v26.13.1-darwin-arm64/bin/node").path,
-            root.appendingPathComponent(".cache/node-v26.13.1-darwin-x64/bin/node").path,
-            "/opt/homebrew/bin/node", "/usr/local/bin/node"].compactMap { $0 }
-        guard let node = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
-            throw XCTSkip("Node is needed for the local fetch integration test")
-        }
+        let node = try nodeExecutable()
         let script = directory.appendingPathComponent("fixture.cjs")
         try #"""
         const fs = require('node:fs');
@@ -131,12 +151,18 @@ final class AppStorePersistenceTests: XCTestCase {
         XCTAssertEqual(firstAttempt.interval, 1800)
         XCTAssertEqual(firstAttempt.status, .available)
         XCTAssertTrue(try storage.loadAttempts(accountID: second.id).isEmpty)
+        // The second operation has already begun under the old schedule. A
+        // preference change applies to subsequent operations, not its history.
+        store.setInterval(3600)
+        XCTAssertEqual(store.refreshInterval, 3600)
         try Data().write(to: directory.appendingPathComponent("release"))
         try await waitFor { !store.isRefreshing }
         let failed = try XCTUnwrap(storage.loadAttempts(accountID: second.id).last)
         XCTAssertNil(failed.count)
         XCTAssertNil(failed.measuredAt)
         XCTAssertEqual(failed.status, .blocked)
+        XCTAssertEqual(failed.interval, 1800,
+                       "An in-flight fetch must retain the interval captured before awaiting its worker")
         XCTAssertEqual(try storage.load().accounts[1].samples, second.samples,
                        "A failure must retain the old successful sample without inventing a new one")
 
@@ -144,7 +170,72 @@ final class AppStorePersistenceTests: XCTestCase {
         try await waitFor { !store.isRefreshing }
         let repeated = try storage.loadAttempts(accountID: first.id)
         XCTAssertEqual(repeated.map(\.count), [12, 12])
+        XCTAssertEqual(repeated.map(\.interval), [1800, 3600])
         XCTAssertEqual(Set(repeated.map(\.id)).count, 2)
         XCTAssertEqual(try storage.loadAttempts(accountID: second.id).count, 2)
+        XCTAssertEqual(try storage.loadAttempts(accountID: second.id).map(\.interval), [1800, 3600])
+    }
+
+    @MainActor
+    func testFailedFetchTransactionRollsBackVisibleStateAndKeepsDurableSchedule() async throws {
+        let directory = try temporaryDirectory()
+        let node = try nodeExecutable()
+        let script = directory.appendingPathComponent("paused-fetch.cjs")
+        try #"""
+        const fs = require('node:fs');
+        require('node:readline').createInterface({input:process.stdin}).once('line', line => {
+          const {account} = JSON.parse(line);
+          fs.writeFileSync(__dirname+'/worker-started','ready');
+          const timer = setInterval(() => {
+            if (!fs.existsSync(__dirname+'/release')) return;
+            clearInterval(timer);
+            process.stdout.write(JSON.stringify({type:'result',accountId:account.id,count:99,
+              metric:'followers',approximate:false,status:'available',reason:null,source:'fixture',
+              fetchedAt:new Date().toISOString()})+'\n', () => process.exit(0));
+          },10);
+        });
+        """#.write(to: script, atomically: true, encoding: .utf8)
+        overrideEnvironment(["CLOUTDOCK_NODE_PATH": node, "CLOUTDOCK_ENGINE_PATH": script.path])
+        let storage = StatePersistence(directory: directory)
+        let earlier = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970) - 600)
+        var original = SocialAccount(platform: .github, url: "https://github.com/example")
+        original.record(FetchedAudience(count: 7, metric: .followers, approximate: false,
+            status: .available, reason: nil, date: earlier, source: "fixture"), attemptedAt: earlier)
+        try storage.save(SavedState(accounts: [original], refreshInterval: 1800,
+                                    lastRefreshFinishedAt: earlier))
+        let store = AppStore(supportDirectory: directory)
+        defer { store.shutdown() }
+        let previousFinishedAt = store.lastRefreshFinishedAt
+        let previousNextAt = store.nextRefreshAt
+        store.requestRefresh()
+        try await waitFor { FileManager.default.fileExists(atPath: directory.appendingPathComponent("worker-started").path) }
+        XCTAssertTrue(store.isRefreshing)
+        // Fail the attempt INSERT after the account/sample writes within the
+        // same real SQLite transaction. The successful worker is still paused.
+        try executeSQL("""
+            CREATE TRIGGER reject_fetch_commit BEFORE INSERT ON fetch_attempts
+            BEGIN SELECT RAISE(ABORT, 'controlled write failure'); END
+            """, at: storage.databaseURL)
+        try Data().write(to: directory.appendingPathComponent("release"))
+        try await waitFor { !store.isRefreshing }
+
+        XCTAssertEqual(store.accounts, [original],
+                       "The unsaved count/status must not replace the previously durable account")
+        XCTAssertEqual(store.total, 7)
+        XCTAssertNotNil(store.storageIssue)
+        XCTAssertEqual(store.lastRefreshFinishedAt, previousFinishedAt)
+        XCTAssertEqual(store.nextRefreshAt, previousNextAt,
+                       "A failed commit must not postpone automatic refresh as if the operation were saved")
+        let durable = try storage.load()
+        XCTAssertEqual(durable.accounts, [original])
+        XCTAssertEqual(durable.lastRefreshFinishedAt, previousFinishedAt)
+        XCTAssertTrue(try storage.loadAttempts(accountID: original.id).isEmpty)
+
+        // Shutdown performs another settings save. It must not publish the
+        // failed refresh's completion time or its rolled-back observation.
+        store.shutdown()
+        XCTAssertEqual(try storage.load().accounts, [original])
+        XCTAssertEqual(try storage.load().lastRefreshFinishedAt, previousFinishedAt)
+        XCTAssertTrue(try storage.loadAttempts(accountID: original.id).isEmpty)
     }
 }

@@ -218,13 +218,16 @@ final class AppStore: ObservableObject {
                 self.isRefreshing = false
                 self.refreshingAccountID = nil
                 self.refreshTask = nil
-                self.lastRefreshFinishedAt = Date()
-                self.nextRefreshAt = Date().addingTimeInterval(self.refreshInterval)
-                if !failedToSave { self.persist() }
+                if !failedToSave {
+                    self.lastRefreshFinishedAt = Date()
+                    self.nextRefreshAt = Date().addingTimeInterval(self.refreshInterval)
+                    self.persist()
+                }
             }
             for account in selected {
                 guard !Task.isCancelled, !self.shuttingDown else { break }
                 self.refreshingAccountID = account.id
+                let requestedInterval = self.refreshInterval
                 let previous = self.accounts.first(where: { $0.id == account.id })
                 let result: FetchedAudience
                 do {
@@ -239,7 +242,7 @@ final class AppStore: ObservableObject {
                 let completedAt = Date()
                 self.accounts[index].record(result, attemptedAt: completedAt)
                 let attempt = FetchAttempt(accountID: account.id, attemptedAt: completedAt,
-                    interval: self.refreshInterval, count: result.count, metric: result.metric,
+                    interval: requestedInterval, count: result.count, metric: result.metric,
                     approximate: result.approximate, status: result.status, reason: result.reason,
                     source: result.source, measuredAt: result.count == nil ? nil : result.date)
                 // The observation and account state commit together before the

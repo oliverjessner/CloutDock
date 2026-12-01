@@ -1,6 +1,6 @@
 # Mac-Abnahme
 
-Stand: 30. November 2026. Aktuelles Ziel ist die **Menüleisten-App mit Popover**, nicht der frühere Dock-Prototyp. Umfang und Belege stehen in [VALIDATION.md](VALIDATION.md).
+Stand: 1. Dezember 2026. Aktuelles Ziel ist die **Menüleisten-App mit Popover**, nicht der frühere Dock-Prototyp. Umfang und Belege stehen in [VALIDATION.md](VALIDATION.md).
 
 ## Build und Menüleisten-Modus
 
@@ -27,6 +27,9 @@ Stand: 30. November 2026. Aktuelles Ziel ist die **Menüleisten-App mit Popover*
 - [x] Alle sieben beim jüngsten Logo-Update vorgefundenen Accounts und Messreihen erhalten.
 - [x] Alle vier regulären Nutzer-Accounts und bisherigen Messwerte nach dem jüngsten Neustart erhalten.
 - [x] Beschädigte Daten, private Dateirechte, fehlgeschlagene Schreibvorgänge und Rollback automatisiert geprüft.
+- [x] Native SQLite-Migration aller acht Nutzer-Accounts und 219 bisheriger Messwerte bei bytegenau erhaltener JSON-Datei geprüft; acht neue Live-Abfragen einzeln gespeichert.
+- [x] 30-Minuten-Option und Migration der alten 15-Minuten-Auswahl geprüft; übrige Intervalle bleiben erhalten.
+- [x] Statischen Eintrag nativ hinzugefügt, ungültige Zahl abgefangen, auf Null geändert und nach vollem Neustart erhalten; kein automatischer Abruf.
 - [x] Fehlgeschlagener Abruf erhält den vorherigen Messwert und Originalzeitpunkt; echte Erholung geprüft.
 - [x] Instagram-Capture-Fehler und abweichendes Geräteprofil behoben; 1.056 öffentliche Follower wie in der funktionierenden CLI im nativen Popover abgerufen.
 - [ ] Erfolgreiche authentifizierte Abfragen der tatsächlich benötigten Plattformen prüfen.
@@ -35,7 +38,7 @@ Stand: 30. November 2026. Aktuelles Ziel ist die **Menüleisten-App mit Popover*
 
 ## Prozesse, Automatik und Darstellung
 
-- [x] 43 Swift-Tests und zuletzt 36 Node-Tests erfolgreich.
+- [x] 69 Swift-Tests und 40 Node-Tests erfolgreich.
 - [x] Threads-CLI-Parität: 1.500 gerundete öffentliche Follower im gepinnten und gebündelten Worker sowie in der regulären gespeicherten App-Messung; acht Accounts und alte Messwerte erhalten.
 - [x] Deutsche Tausenderpunkte ab 1.000, mehrere Gruppen und negative Differenzen geprüft; reale Übersicht zeigt 1.056 / 15.655 / 23.278.
 - [x] Deutsch/Englisch/Spanisch in der nativen App sofort gewechselt; Menüs, Zahlen und Editorvalidierung folgen der Auswahl.

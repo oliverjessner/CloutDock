@@ -590,31 +590,7 @@ struct AccountEditor: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-            if draft.platform.profileKinds.count > 1 {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.text("Profiltyp")).font(.system(size: 12, weight: .medium))
-                    Picker(L10n.text("Profiltyp"), selection: $draft.profileKind) {
-                        ForEach(draft.platform.profileKinds) { kind in
-                            Text(kind.displayName).tag(kind)
-                        }
-                    }.labelsHidden()
-                        .onChange(of: draft.profileKind) { _, _ in validation = nil }
-                }
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                Text(profileNameLabel).font(.system(size: 12, weight: .medium))
-                TextField(draft.platform.exampleProfileName(for: draft.profileKind), text: $draft.profileName)
-                    .textFieldStyle(.roundedBorder)
-                    .disableAutocorrection(true)
-                    .focused($nameFocused)
-                    .accessibilityLabel(profileNameLabel)
-                    .onChange(of: draft.profileName) { _, _ in validation = nil }
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L10n.text("Bezeichnung (optional)")).font(.system(size: 12, weight: .medium))
-                TextField(L10n.text("Zum Beispiel: Mein persönlicher Account"), text: $draft.label).textFieldStyle(.roundedBorder)
-                    .accessibilityLabel(L10n.text("Bezeichnung, optional"))
-            }
+                profileFields
             }
             if draft.editingID != nil && draft.platform != .manual {
                 Text(L10n.text("Wenn du den Account wechselst, beginnt eine neue Messreihe. Eine vorhandene Anmeldung des alten Accounts wird entfernt."))
@@ -642,6 +618,36 @@ struct AccountEditor: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .environment(\.locale, L10n.locale)
         .onAppear { nameFocused = true }
+    }
+
+    private var profileFields: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            if draft.platform.profileKinds.count > 1 {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L10n.text("Profiltyp")).font(.system(size: 12, weight: .medium))
+                    Picker(L10n.text("Profiltyp"), selection: $draft.profileKind) {
+                        ForEach(draft.platform.profileKinds) { kind in
+                            Text(kind.displayName).tag(kind)
+                        }
+                    }.labelsHidden()
+                        .onChange(of: draft.profileKind) { _, _ in validation = nil }
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(profileNameLabel).font(.system(size: 12, weight: .medium))
+                TextField(draft.platform.exampleProfileName(for: draft.profileKind), text: $draft.profileName)
+                    .textFieldStyle(.roundedBorder)
+                    .disableAutocorrection(true)
+                    .focused($nameFocused)
+                    .accessibilityLabel(profileNameLabel)
+                    .onChange(of: draft.profileName) { _, _ in validation = nil }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L10n.text("Bezeichnung (optional)")).font(.system(size: 12, weight: .medium))
+                TextField(L10n.text("Zum Beispiel: Mein persönlicher Account"), text: $draft.label).textFieldStyle(.roundedBorder)
+                    .accessibilityLabel(L10n.text("Bezeichnung, optional"))
+            }
+        }
     }
 
     private var profileNameLabel: String {

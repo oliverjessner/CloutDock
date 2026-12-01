@@ -33,7 +33,7 @@ Die Command Line Tools bauen die App, enthalten hier aber kein XCTest. Die Tests
 | Prüfung | Ergebnis | Aussage |
 | --- | --- | --- |
 | `node --test engine/test/*.test.cjs` | **40 erfolgreich, 0 fehlgeschlagen** | Fetchary-Vertrag, Null/fehlend, Kennzahlen, Fehler, Grenzen, Loginziel/-Sitzungsidentität, Browser-Lebensdauer, Meta-Adapter und gezielte Profilwahl |
-| `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --scratch-path /tmp/cloutdock-xcode-tests` | **45 erfolgreich, 0 fehlgeschlagen** | 37 Modell-/Speicher-/Namens-/Menüleisten-/Lokalisierungsprüfungen und 8 echte Subprozess-/Engine-Integrationsprüfungen |
+| `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --scratch-path /tmp/cloutdock-xcode-tests` | **69 erfolgreich, 0 fehlgeschlagen** | 58 Modell-/SQLite-/Namens-/Menüleisten-/Lokalisierungsprüfungen und 11 echte Subprozess-/Engine-/Store-Integrationsprüfungen |
 | Gemeinsame URL-Fixtures | **45 Fälle in Swift und Node** | Gleiche Validierung, Domains, Kodierung, Aliase und Ablehnung von Beiträgen/Repositorys |
 
 Die acht neuen Menüleistenprüfungen decken vollständige Zahlen, aktivierte/pausierte Accounts, echte Null versus unbekannt, Genauigkeit, unvollständige Summen, zeitabhängige Veraltung, fehlgeschlagene Abrufe, die alte deaktivierte Badge-Präferenz und beschädigte Daten ab.
@@ -140,6 +140,29 @@ Zusätzlich ist die native Worker-Callback-Grenze jetzt ausdrücklich `@MainActo
 - Gebündelter Enginecode, Release-Executable-UUID und alle drei Sprachkataloge mit dem Build/Quellenstand abgeglichen; jetzt 211 Einträge je Sprache.
 
 Belege: [echtes Loginformular](evidence/linkedin-login-page-2026-12-01.png), [bedienbare App nach Browserabbruch](evidence/linkedin-login-cancelled-2026-12-01.png), [Prüfmetadaten und Datenerhalt](evidence/login-native-fixed.json). Eine authentifizierte Sitzung oder ein erfolgreicher LinkedIn-Abruf nach Anmeldung wird dadurch nicht behauptet.
+
+## SQLite, 30 Minuten und statische Einträge — 1. Dezember
+
+Der bisherige JSON-Speicher wurde durch die native macOS-SQLite-Bibliothek ersetzt. `cloutdock.sqlite` enthält normalisierte `settings`, `accounts`, `samples` und `fetch_attempts`. Jede abgeschlossene Abfrage schreibt den Accountzustand und ihren eigenen Abrufdatensatz in einer Transaktion, bevor die nächste Abfrage startet. Gleich gebliebene Werte bleiben einzelne Beobachtungen; Fehler/fehlende Zahlen haben `NULL` statt einer kopierten letzten Zahl. Zeitpunkt, konfiguriertes Intervall zu Abrufbeginn, Status, Genauigkeit und Quelle sind gespeichert. Die späteren Trendpfeile werden in dieser Änderung noch nicht hinzugefügt.
+
+Ohne vorhandene Datenbank wird eine gültige `state.json` einmalig in einer privaten Staging-Datenbank importiert und erst nach vollständiger Transaktion veröffentlicht. Die JSON-Datei bleibt bytegenau erhalten; bei bestehender Datenbank wird sie nicht erneut importiert. Frühere erfolgreiche Messungen werden übernommen, ihr damaliges Intervall bleibt unbekannt. Historische fehlgeschlagene Abrufe lassen sich aus den alten Daten nicht vollständig rekonstruieren und werden nicht erfunden. Beschädigte/inkompatible Datenbanken bleiben erhalten und lösen eine Speichermeldung aus. Ein alter 15-Minuten-Wert wird auf 30 Minuten migriert, andere Intervalle bleiben erhalten. Die Standardauswahl bleibt sechs Stunden.
+
+Statische Einträge haben einen Pflichtnamen und eine feste ganze Zahl einschließlich echter Null. Sie zählen bei Aktivierung zur Summe, altern nicht und starten weder Netzwerkabruf noch Anmeldung/Sitzungsbereinigung. Manuelle Wertänderungen bleiben als manuelle Messungen erhalten; sie werden nicht als Fetchary-Abfragen ausgegeben. Deutsch, Englisch und Spanisch sind vollständig ergänzt.
+
+**69 Swift- und 40 Engine-Tests bestanden.** Die 19 SQLite-Prüfungen decken Migration/Idempotenz, Korruptionsschutz, Transaktionsrollback, Fremdschlüssel, Löschkaskaden, Dateirechte, exakte Zeitstempel und den Erhalt unveränderter Messzeilen ab. Drei Store-Integrationstests verwenden echte lokale Worker: Der erste Fetch ist bereits dauerhaft gespeichert, während der zweite wartet; ein Intervallwechsel verfälscht laufende Abrufe nicht; eine echte SQLite-Abbruchbedingung erhält Account/Messwerte/Zeitplanung und zeigt den Schreibfehler an. Statische CRUD-Operationen funktionieren auch bei absichtlich ungültigem Enginepfad. Die Vorschau wurde mit einem isolierten Logik-Harness auf neue/ältere Zustände, alle Sprachen, feste Werte, Null und Eingabegrenzen geprüft.
+
+Der vollständige Build lief erfolgreich; nach einer zusätzlichen Korrektur des Fehlerpfads für die Zeitplanung wurde Release erneut kompiliert und in beiden Bundles ersetzt/signiert. Die finale Executable-UUID stimmt mit dem Release-Build überein. Tiefe/strenge Signaturprüfung erfolgreich; SQLite wird aus `/usr/lib/libsqlite3.dylib` geladen. Alle drei gebündelten Sprachkataloge entsprechen den Quellen mit je 225 Einträgen.
+
+Native Prüfung in einer getrennten Release-Kopie mit eigenem Datenverzeichnis:
+
+- Alle acht kopierten Accounts und 219 Messwerte importiert; die JSON-Datei blieb unverändert und die frühere 15-Minuten-Auswahl erschien als „Alle 30 Minuten“.
+- „Statisch“ im Account-Editor gewählt: nur Name und fester Wert; negative Eingabe mit deutschem Hinweis abgefangen.
+- „Newsletter“ mit 1.234 gespeichert, anschließend zu 0 geändert. Kein Profil-/Anmeldeknopf für diesen Eintrag, keine zusätzlichen Abrufversuche, Gesamtsumme 0 bei allein aktiver statischer Null.
+- Vollständig beendet und neu gestartet: Eintrag/Null/Sprachauswahl erhalten. Test-App anschließend beendet und entfernt.
+
+Danach wurde die reguläre App geordnet beendet und mit dem neuen Build gestartet. **Alle acht Nutzer-Accounts, IDs, Profiladressen, 219 bisherigen Messwerte, Sprache, Sitzungspräferenzen und das bestehende Sechs-Stunden-Intervall erhalten.** Ihre JSON-Datei blieb bytegenau unverändert. Der erste normale Aktualisierungszyklus speicherte bereits acht neue Abrufversuche in SQLite, darunter sieben Zahlen und den fehlgeschlagenen LinkedIn-Abruf mit `NULL`; dessen letzter Messwert blieb erhalten. Integrität/Fremdschlüssel erfolgreich, Datenbankrechte `600`, Verzeichnis `700`, kein Worker nach dem abgeschlossenen Zyklus übrig. Keine echten Zugangsdaten eingegeben.
+
+Belege: [statischer Editor](evidence/sqlite-static-editor.png), [gespeicherter Wert und Intervall](evidence/sqlite-static-settings.png), [native Migration, Tests und Live-Abrufe](evidence/sqlite-static-native-qa.json). Datenmodell und Zeitstempelformat sind in [BUILD.md](BUILD.md) dokumentiert.
 
 ## Offen
 

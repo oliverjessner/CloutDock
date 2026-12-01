@@ -18,7 +18,7 @@ overwriting the original state.
 
 ## Included text
 
-The three local catalogs contain 211 entries each: overview, settings, account
+The three local catalogs contain 225 entries each: overview, settings, account
 editor, login flow, confirmations, accessibility labels, tooltips, validation,
 native menus, status descriptions and native engine errors. Brand and profile
 names stay unchanged. Numbers, absolute dates and relative times follow the
@@ -53,6 +53,10 @@ the source catalogs; the app passed deep/strict signature verification.
 On 1 December, the translated login-block explanation brought the catalogs to
 633 total entries. All 45 Swift tests passed, including the complete bundled
 catalog check and allowlisted `login_blocked` error-code translation.
+
+Static entries and the 30-minute option subsequently brought the catalogs to
+675 entries. All 69 Swift tests passed, including all three complete catalogs,
+static editor/error text and SQLite migration of the persisted language.
 
 The German count formatter is also checked at the 1,000 boundary, with multiple
 thousands groups and negative changes. Its dot grouping is independent of German
