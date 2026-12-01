@@ -2,7 +2,7 @@
     "name": "cloutdock",
     "version": "0.1.0",
     "private": true,
-    "description": "Native macOS Dock app for your social audience",
+    "description": "Native macOS menu bar app for your social audience",
     "license": "MIT",
     "repository": {
         "type": "git",
@@ -12,8 +12,15 @@
         "node": ">=26.0.0"
     },
     "scripts": {
-        "test": "node --test engine/test/*.test.cjs",
+        "test": "node --test engine/test/*.test.cjs scripts/test/*.test.cjs",
         "test:swift": "swift test",
-        "build:macos": "bash scripts/build-macos.sh"
+        "build:macos": "bash scripts/build-macos.sh",
+        "test:scripts": "node --test scripts/test/*.test.cjs",
+        "dist:mac": "bash scripts/build-macos.sh && node scripts/package-macos.cjs",
+        "package:mac": "node scripts/package-macos.cjs",
+        "publish": "bash publish.sh",
+        "publish:brew": "node scripts/publish-brew.cjs",
+        "cleanup": "node scripts/cleanup.cjs",
+        "cleanup:build-cache": "node scripts/cleanup.cjs"
     }
 }

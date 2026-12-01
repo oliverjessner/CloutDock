@@ -23,3 +23,5 @@ server/data/db_logos/*
 .build/
 .cache/
 .swiftpm/
+
+.cloutdock-publish.lock/

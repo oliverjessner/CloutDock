@@ -31,6 +31,17 @@ done
 unset PUPPETEER_SKIP_DOWNLOAD PUPPETEER_CHROME_SKIP_DOWNLOAD PUPPETEER_SKIP_CHROME_DOWNLOAD
 unset PUPPETEER_CHROME_DOWNLOAD_BASE_URL
 
+# Only stamp the staged app. Building must not mutate tracked source metadata.
+CLOUTDOCK_VERSION="$("$CLOUTDOCK_NODE" -e '
+  const fs = require("node:fs");
+  const version = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).version;
+  if (typeof version !== "string" || !/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(version)) {
+    process.stderr.write("package.json needs a stable numeric X.Y.Z version.\n");
+    process.exit(1);
+  }
+  process.stdout.write(version);
+' "$CLOUTDOCK_PROJECT_DIR/package.json")"
+
 printf '%s\n' 'Installiere Fetchary und den zugehörigen Browser …'
 # Fetchary's install script downloads Chrome for Testing once during the build.
 # Its cache is package-local and is copied into the app below.
@@ -76,6 +87,7 @@ done
 /usr/bin/ditto "$CLOUTDOCK_BRAND_BUNDLE" "$CLOUTDOCK_APP/Contents/Resources/CloutDock_CloutDock.bundle"
 cp "$CLOUTDOCK_RUNTIME_DIR/bin/node" "$CLOUTDOCK_APP/Contents/MacOS/runtime/node"
 cp "$CLOUTDOCK_PROJECT_DIR/Resources/Info.plist" "$CLOUTDOCK_APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $CLOUTDOCK_VERSION" "$CLOUTDOCK_APP/Contents/Info.plist"
 cp "$CLOUTDOCK_PROJECT_DIR/LICENSE" "$CLOUTDOCK_APP/Contents/Resources/LICENSE"
 cp "$CLOUTDOCK_RUNTIME_DIR/LICENSE" "$CLOUTDOCK_APP/Contents/Resources/NODE-LICENSE"
 cp "$CLOUTDOCK_PROJECT_DIR/engine/package.json" "$CLOUTDOCK_APP/Contents/Resources/engine/package.json"

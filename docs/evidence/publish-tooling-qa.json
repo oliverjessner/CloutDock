@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-01",
+  "workflow": "npm run publish",
+  "version": "0.1.0",
+  "branch": "main",
+  "changelog": "one-line feature list",
+  "reference": "https://github.com/oliverjessner/NO-BULLSHIT-RSS/blob/main/publish.sh",
+  "implemented": [
+    "local release commit",
+    "Node and Swift tests",
+    "ARM64 app build and DMG packaging",
+    "exact tested-commit and annotated-tag pushes",
+    "draft release with verified assets before publication",
+    "scoped Homebrew cask and README commit/push",
+    "safe retry without replacing published assets",
+    "allowlisted cleanup with shared lock and process/data protection"
+  ],
+  "verification": {
+    "fullNodeTestsPassed": 114,
+    "latestCleanupTestsPassed": 18,
+    "swiftTestsPassed": 84,
+    "publisherTestsPassed": 34,
+    "nativeDmg": {
+      "dmgMountedReadOnly": true,
+      "applicationsSymlink": true,
+      "deepStrictSignature": true,
+      "appBinaryMatches": true,
+      "artifactManifestValid": true,
+      "assets": [
+        {
+          "name": "CloutDock-0.1.0-arm64.dmg",
+          "size": 264347163,
+          "sha256": "a3ab28705c0e2f742c6846481565eeafea73c6c4a7c094c9f5393397388cce32"
+        },
+        {
+          "name": "SHA256SUMS",
+          "size": 92,
+          "sha256": "167e1c1c474da39ad180cbfb1913942149e54f8e519d82c1ac7e53891d88afd1"
+        },
+        {
+          "name": "manifest.json",
+          "size": 253,
+          "sha256": "21f6b34f80fd6ad6565f0745bef8b5d407256bfcd6032ed0ebc5c4bac70c8bcc"
+        }
+      ]
+    },
+    "actualRubySyntax": "passed",
+    "actualBrewStyle": "1 file inspected, no offenses detected",
+    "actualTapPreflight": "clean main, expected origin, no pending commits",
+    "publishDryRun": true,
+    "cleanupDryRun": true,
+    "packageDryRun": true,
+    "realPublishExecuted": false,
+    "realTapModified": false,
+    "realCleanupApplied": false,
+    "isolatedPackagingAppCopyRemoved": true,
+    "temporaryDMGRetainedForInspection": true
+  },
+  "distribution": {
+    "architecture": "arm64",
+    "minimumMacOS": "14.0",
+    "signing": "existing local ad-hoc signatures verified; no Developer ID signing or notarization"
+  },
+  "preserved": [
+    "running CloutDock app",
+    "Application Support data and sessions",
+    "current release",
+    "SwiftPM workspace configuration",
+    "unrelated source/assets"
+  ]
+}
