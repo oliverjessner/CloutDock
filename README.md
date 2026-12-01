@@ -72,6 +72,14 @@ The publisher commits pending changes, runs the Node and Swift tests, creates th
 
 Assets are kept in `dist/releases/vX.Y.Z/`. A failed publish keeps its artifacts. To finish the same clean, tagged commit, use `npm run publish -- --resume`; if only the Homebrew step failed, use `npm run publish:brew`. Existing published assets are never replaced.
 
+If the draft and tagged DMG already exist but you have since edited the checkout, finish uploading the original artifacts with:
+
+```sh
+npm run publish -- --resume --resume-artifacts
+```
+
+This verifies the preserved DMG, checksums and manifest against the existing tag before uploading. It does not rebuild, commit changes, push source or move the tag. Local artifacts remain available and cleanup is skipped.
+
 ```sh
 npm run cleanup                # Preview
 npm run cleanup -- --apply     # Remove recognized disposable output
@@ -81,5 +89,6 @@ Cleanup preserves the current app, current release, user data and unverified fil
 
 ## License
 
-Application code: MIT. Third-party platform artwork retains its original rights;
+Application code: [MIT License](LICENSE), copyright © 2026 Oliver Jessner.
+Third-party platform artwork retains its original rights;
 see the [brand sources and attribution](Sources/CloutDock/BrandAssets/README.md).

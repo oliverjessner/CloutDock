@@ -42,7 +42,7 @@ async function fixture(t, settings = {}) {
   await fsp.writeFile(path.join(root, 'docs/changelog.md'), `# ${VERSION}\n\n- A tested release.\n\n# 1.2.2\n\n- Previous release.\n`);
   const state = {head: INITIAL_HEAD, pending: settings.dirty ? ' M README.md' : '', tagCommit: null, tagObject: 'd'.repeat(40), release: null,
     calls: [], events: [], logs: [], remoteBytes: new Map(), downloads: [], ...settings};
-  const releaseDirectory = artifacts(root, state.head);
+  const releaseDirectory = artifacts(root, state.artifactHead || state.head);
   const setRemote = (draft = true) => {
     state.tagCommit ||= state.head;
     state.release = {tag_name: TAG, draft, prerelease: false, published_at: draft ? null : '2026-12-01T10:00:00Z', assets: []};
@@ -66,6 +66,13 @@ async function fixture(t, settings = {}) {
       if (key === 'remote get-url --all origin' || key === 'remote get-url --push --all origin') return okay(state.origin || `https://github.com/${REPO}.git`);
       if (key === 'rev-parse HEAD') return okay(state.head);
       if (key === 'status --porcelain') return okay(state.pending);
+      if (key === 'diff --binary --no-ext-diff --no-textconv HEAD') {
+        state.snapshotReads = (state.snapshotReads || 0) + 1;
+        if (state.changedRecoveryUntracked && state.snapshotReads > 1) fs.writeFileSync(path.join(root, state.untrackedNames[0]), 'changed untracked contents');
+        return okay(state.changedRecoverySnapshot && state.snapshotReads > 1 ? 'different tracked contents' : state.trackedDiff);
+      }
+      if (key === 'diff --cached --binary --no-ext-diff --no-textconv HEAD') return okay(state.changedRecoveryIndex && state.snapshotReads > 1 ? 'different staged contents' : state.indexDiff);
+      if (key === 'ls-files --others --exclude-standard -z') return okay(state.untrackedNames?.length ? `${state.untrackedNames.join('\0')}\0` : '');
       if (key === 'fetch --tags origin main') return okay();
       if (key === 'rev-list --left-right --count HEAD...refs/remotes/origin/main') return okay(state.divergence || '0\t0');
       if (key === `show-ref --verify --quiet refs/tags/${TAG}`) return {...okay(), status: state.tagCommit ? 0 : 1};
@@ -74,13 +81,33 @@ async function fixture(t, settings = {}) {
       if (args[0] === 'commit') { state.pending = ''; state.head = COMMITTED_HEAD; return okay(); }
       if (key === `push origin ${state.head}:refs/heads/main`) return okay();
       if (args[0] === 'tag' && args[1] === '-a') { assert.equal(args[3], state.head); state.tagCommit = state.tagChangesDuringPublish ? OTHER_HEAD : state.head; return okay(); }
-      if (key === `rev-parse ${TAG}^{commit}`) return okay(state.tagCommit);
+      if (key === `rev-parse ${TAG}^{commit}`) return okay(state.changedRecoveryTag && state.snapshotReads > 1 ? OTHER_HEAD : state.tagCommit);
       if (key === `rev-parse refs/tags/${TAG}`) return okay(state.tagObject);
       if (key === `push origin ${state.tagObject}:refs/tags/${TAG}`) return okay();
+      if (key === `ls-remote --tags origin refs/tags/${TAG} refs/tags/${TAG}^{}`) {
+        if (state.remoteTagMissing) return okay();
+        const commit = state.remoteTagCommit || state.tagCommit;
+        return okay(state.remoteLightweightTag ? `${commit}\trefs/tags/${TAG}\n`
+          : `${state.tagObject}\trefs/tags/${TAG}\n${commit}\trefs/tags/${TAG}^{}\n`);
+      }
     }
     if (command === 'gh') {
       if (args[0] === 'auth') return okay();
-      if (args[0] === 'api') return state.release ? okay(JSON.stringify(state.release)) : failed('HTTP 404: Not Found');
+      if (args[0] === 'api') {
+        const endpoint = args.find(arg => arg.startsWith('repos/'));
+        if (endpoint === `repos/${REPO}/releases/tags/${TAG}`) {
+          if (state.tagAPIError) return failed(state.tagAPIError);
+          if (state.tagAPIBody !== undefined) return okay(state.tagAPIBody);
+          return state.release && !state.release.draft ? okay(JSON.stringify(state.release)) : failed('HTTP 404: Not Found');
+        }
+        if (endpoint === `repos/${REPO}/releases?per_page=100`) {
+          assert.ok(args.includes('--paginate'), 'draft lookup must include every release page');
+          assert.ok(args.includes('--slurp'), 'release pages must remain separate JSON arrays');
+          if (state.listAPIError) return failed(state.listAPIError);
+          if (state.listAPIBody !== undefined) return okay(state.listAPIBody);
+          return okay(JSON.stringify(state.listPages ? state.listPages(state.release) : [state.release ? [state.release] : []]));
+        }
+      }
       if (args[0] === 'release' && args[1] === 'create') {
         assert.ok(args.includes('--draft'));
         state.release = {tag_name: TAG, draft: true, prerelease: false, published_at: null, assets: []};
@@ -93,6 +120,7 @@ async function fixture(t, settings = {}) {
         const record = assetRecord(name, bytes, state.missingDigest);
         if (state.invalidUploadMetadata) record.size += 1;
         state.release.assets.push(record);
+        if (state.changedCheckoutAfterUpload) state.trackedDiff = 'source changed after an upload';
         return okay();
       }
       if (args[0] === 'release' && args[1] === 'edit') {
@@ -367,4 +395,156 @@ test('checkout changes during tap publication keep the just-published artifacts'
   noCleanup(f.state);
   assert.ok(fs.existsSync(path.join(f.releaseDirectory, ASSET)));
   assert.match(f.state.logs.join('\n'), /checkout changed during publication/);
+});
+
+const releaseListCalls = state => commandCalls(state, 'gh', ['api']).filter(call => call.args.includes(`repos/${REPO}/releases?per_page=100`));
+const noSourcePreparation = state => {
+  noGitPush(state);
+  for (const prefix of [['add'], ['commit'], ['tag']]) assert.equal(commandCalls(state, 'git', prefix).length, 0);
+  assert.equal(commandCalls(state, 'npm', []).length, 0);
+  assert.equal(commandCalls(state, 'xcrun', []).length, 0);
+};
+
+test('new drafts and each upload refresh use authenticated listings when tag lookup returns 404', async t => {
+  const f = await fixture(t), result = await f.publish();
+  assert.equal(result.release.draft, false);
+  assert.equal(releaseListCalls(f.state).length, 5, 'initial absence, created draft and three asset refreshes require listings');
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'upload']).length, 3);
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'edit']).length, 1);
+});
+
+test('an existing draft on a later page resumes by exact tag while unrelated tags are ignored', async t => {
+  const f = await fixture(t, {existingRelease: 'draft'});
+  f.state.listPages = release => [[{tag_name: `${TAG}-other`}, {tag_name: 'v9.9.9'}], [release]];
+  await f.publish({resume: true});
+  assert.equal(releaseListCalls(f.state).length, 1);
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'create']).length, 0);
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'edit']).length, 1);
+});
+
+test('published releases use tag metadata without a listing fallback', async t => {
+  const f = await fixture(t, {existingRelease: 'published'});
+  await f.publish({resume: true});
+  assert.equal(releaseListCalls(f.state).length, 0);
+});
+
+test('release lookup never hides a non-404 tag failure behind a draft listing', async t => {
+  const f = await fixture(t, {tagAPIError: 'HTTP 403: Forbidden'});
+  await assert.rejects(f.publish(), /Could not inspect GitHub release v1\.2\.3.*403/);
+  assert.equal(releaseListCalls(f.state).length, 0);
+  noGitPush(f.state); noReleaseMutation(f.state); noCleanup(f.state);
+});
+
+test('ambiguous draft tags, invalid listing responses and invalid release metadata stop publication', async t => {
+  const cases = [
+    {name: 'duplicate exact tags across pages', configure: state => { state.listPages = release => [[release], [{...release}]]; }, error: /Multiple GitHub releases match/},
+    {name: 'listing request failure', configure: state => { state.listAPIError = 'HTTP 503: Unavailable'; }, error: /Could not inspect GitHub release list/},
+    {name: 'invalid listing JSON', configure: state => { state.listAPIBody = '{'; }, error: /invalid release-list metadata/},
+    {name: 'non-paginated listing object', configure: state => { state.listAPIBody = '{}'; }, error: /invalid release-list metadata/},
+    {name: 'malformed listing record', configure: state => { state.listAPIBody = '[[null]]'; }, error: /invalid release-list metadata/},
+    {name: 'prerelease draft', configure: state => { state.release.prerelease = true; }, error: /Unexpected release version/},
+    {name: 'invalid draft flag', configure: state => { state.release.draft = 'true'; }, error: /Unexpected release version/},
+    {name: 'invalid asset list', configure: state => { state.release.assets = null; }, error: /Unexpected release version/},
+    {name: 'wrong published tag', configure: state => { state.tagAPIBody = JSON.stringify({...state.release, tag_name: 'v9.9.9'}); }, error: /Unexpected release version/},
+  ];
+  for (const scenario of cases) await t.test(scenario.name, async st => {
+    const f = await fixture(st, {existingRelease: 'draft'});
+    scenario.configure(f.state);
+    await assert.rejects(f.publish({resume: true}), scenario.error);
+    noGitPush(f.state); noReleaseMutation(f.state); noCleanup(f.state);
+    assert.equal(commandCalls(f.state, 'npm', ['test']).length, 0);
+  });
+});
+
+test('artifact recovery requires explicit resume and its dry-run performs no new checkout reads or mutations', async t => {
+  const invalid = await fixture(t);
+  await assert.rejects(invalid.publish({resumeArtifacts: true}), /--resume-artifacts requires --resume/);
+  assert.equal(invalid.state.calls.length, 0);
+  const preview = await fixture(t, {dirty: true});
+  await preview.publish({resume: true, resumeArtifacts: true, dryRun: true, platform: 'linux'});
+  assert.match(preview.state.logs.join('\n'), /artifact recovery/);
+  assert.ok(preview.state.calls.every(call => call.command === 'git' && ['rev-parse', 'branch', 'remote', 'status'].includes(call.args[0])));
+  assert.equal(preview.state.events.includes('lock:acquire'), false);
+  noSourcePreparation(preview.state); noReleaseMutation(preview.state); noCleanup(preview.state);
+});
+
+test('artifact recovery publishes preserved tagged artifacts while retaining edited newer source', async t => {
+  const f = await fixture(t, {existingRelease: 'draft', dirty: true, head: OTHER_HEAD, tagCommit: INITIAL_HEAD,
+    artifactHead: INITIAL_HEAD, trackedDiff: 'existing local source edits', indexDiff: 'existing staged edits'});
+  f.state.release.assets = [];
+  const originalArtifacts = await tree(f.releaseDirectory);
+  const result = await f.publish({resume: true, resumeArtifacts: true});
+  assert.equal(result.recoveredArtifacts, true);
+  assert.equal(result.head, INITIAL_HEAD);
+  assert.equal(result.release.draft, false);
+  assert.equal(f.state.head, OTHER_HEAD);
+  assert.equal(f.state.pending, ' M README.md');
+  assert.equal(f.state.tagCommit, INITIAL_HEAD);
+  assert.deepEqual(await tree(f.releaseDirectory), originalArtifacts);
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'create']).length, 0);
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'upload']).length, 3);
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'edit']).length, 1);
+  assert.equal(f.state.events.includes('brew:publish'), true);
+  noSourcePreparation(f.state); noCleanup(f.state);
+});
+
+test('artifact recovery of a published release verifies existing assets without release mutations', async t => {
+  const f = await fixture(t, {existingRelease: 'published', dirty: true});
+  const result = await f.publish({resume: true, resumeArtifacts: true});
+  assert.equal(result.recoveredArtifacts, true);
+  assert.equal(f.state.events.includes('brew:publish'), true);
+  noSourcePreparation(f.state); noReleaseMutation(f.state); noCleanup(f.state);
+});
+
+test('artifact recovery requires both an existing fetched tag and an existing release', async t => {
+  for (const missing of ['tag', 'release']) await t.test(missing, async st => {
+    const f = await fixture(st, {existingRelease: 'draft', dirty: true});
+    if (missing === 'tag') f.state.tagCommit = null;
+    else f.state.release = null;
+    await assert.rejects(f.publish({resume: true, resumeArtifacts: true}), /requires the existing fetched release tag|requires an existing GitHub draft or published release/);
+    noSourcePreparation(f.state); noReleaseMutation(f.state); noCleanup(f.state);
+  });
+});
+
+test('artifact recovery rejects a manifest from another commit without rebuilding or changing the release', async t => {
+  const f = await fixture(t, {existingRelease: 'draft', dirty: true});
+  artifacts(f.root, OTHER_HEAD);
+  await assert.rejects(f.publish({resume: true, resumeArtifacts: true}), /manifest must match/);
+  noSourcePreparation(f.state); noReleaseMutation(f.state); noCleanup(f.state);
+  assert.ok(fs.existsSync(path.join(f.releaseDirectory, ASSET)));
+});
+
+test('artifact recovery requires the matching tag on origin and accepts an existing lightweight tag', async t => {
+  for (const settings of [{remoteTagMissing: true}, {remoteTagCommit: OTHER_HEAD}]) await t.test(JSON.stringify(settings), async st => {
+    const f = await fixture(st, {existingRelease: 'draft', dirty: true, ...settings});
+    f.state.release.assets = [];
+    await assert.rejects(f.publish({resume: true, resumeArtifacts: true}), /remote release tag must already match/);
+    noSourcePreparation(f.state); noReleaseMutation(f.state); noCleanup(f.state);
+  });
+  const lightweight = await fixture(t, {existingRelease: 'published', dirty: true, remoteLightweightTag: true});
+  const result = await lightweight.publish({resume: true, resumeArtifacts: true});
+  assert.equal(result.recoveredArtifacts, true);
+  noSourcePreparation(lightweight.state); noReleaseMutation(lightweight.state); noCleanup(lightweight.state);
+});
+
+test('checkout or tag changes during artifact verification stop recovery before uploads', async t => {
+  for (const change of ['changedRecoverySnapshot', 'changedRecoveryIndex', 'changedRecoveryUntracked', 'changedRecoveryTag']) await t.test(change, async st => {
+    const f = await fixture(st, {existingRelease: 'draft', dirty: true, [change]: true, trackedDiff: 'original tracked edits',
+      indexDiff: 'original staged edits', ...(change === 'changedRecoveryUntracked' ? {untrackedNames: ['new-source.txt']} : {})});
+    if (change === 'changedRecoveryUntracked') await fsp.writeFile(path.join(f.root, 'new-source.txt'), 'original untracked edits');
+    f.state.release.assets = [];
+    await assert.rejects(f.publish({resume: true, resumeArtifacts: true}), /checkout changed during artifact recovery|release tag changed during artifact recovery/);
+    noSourcePreparation(f.state); noReleaseMutation(f.state); noCleanup(f.state);
+    assert.ok(fs.existsSync(path.join(f.releaseDirectory, ASSET)));
+  });
+});
+
+test('artifact recovery rechecks source edits before subsequent uploads and never publishes an incomplete draft', async t => {
+  const f = await fixture(t, {existingRelease: 'draft', dirty: true, changedCheckoutAfterUpload: true});
+  f.state.release.assets = [];
+  await assert.rejects(f.publish({resume: true, resumeArtifacts: true}), /checkout changed during artifact recovery/);
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'upload']).length, 1);
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'edit']).length, 0);
+  assert.equal(f.state.release.draft, true);
+  noSourcePreparation(f.state); noCleanup(f.state);
 });

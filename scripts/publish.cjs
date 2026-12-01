@@ -24,7 +24,7 @@ function commandRunner(command, args, options = {}) {
 function checked(run, root, command, args, options = {}) {
   const result = run(command, args, {cwd: root, ...options});
   if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} failed: ${result.stderr.trim() || result.stdout.trim() || result.signal || result.status}`);
-  return result.stdout.trim();
+  return options.rawOutput ? result.stdout : result.stdout.trim();
 }
 
 async function releasePlan(root = projectDirectory, {tapDirectory} = {}) {
@@ -56,15 +56,47 @@ function inspectCheckout(plan, run = commandRunner) {
   return {head: git(['rev-parse', 'HEAD']), pending: git(['status', '--porcelain'])};
 }
 
+async function checkoutSnapshot(plan, run) {
+  const checkout = inspectCheckout(plan, run);
+  const git = args => checked(run, plan.root, 'git', args, {rawOutput: true});
+  const hash = createHash('sha256');
+  hash.update(JSON.stringify([checkout, git(['diff', '--binary', '--no-ext-diff', '--no-textconv', 'HEAD']),
+    git(['diff', '--cached', '--binary', '--no-ext-diff', '--no-textconv', 'HEAD'])]));
+  const untracked = git(['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean).sort();
+  for (const name of untracked) {
+    const file = path.resolve(plan.root, name);
+    if (!file.startsWith(`${plan.root}${path.sep}`)) throw new Error('Untracked checkout path is outside this project.');
+    const info = await fs.lstat(file);
+    if (!info.isFile() && !info.isSymbolicLink()) throw new Error('Cannot snapshot an unexpected untracked checkout path.');
+    hash.update(JSON.stringify([name, info.mode, info.isSymbolicLink() ? await fs.readlink(file) : await sha256(file)]));
+  }
+  const after = inspectCheckout(plan, run);
+  if (checkout.head !== after.head || checkout.pending !== after.pending) throw new Error('The checkout changed while recording artifact recovery state.');
+  return hash.digest('hex');
+}
+
 function githubRelease(plan, run) {
   const result = run('gh', ['api', '--hostname', 'github.com', `repos/${repository}/releases/tags/${plan.tag}`], {cwd: plan.root, timeout: 60_000});
-  if (result.status !== 0) {
-    if (/HTTP 404|\(404\)/.test(result.stderr)) return null;
-    throw new Error(`Could not inspect GitHub release ${plan.tag}: ${result.stderr.trim() || result.status}`);
-  }
   let release;
-  try { release = JSON.parse(result.stdout); } catch (error) { throw new Error('GitHub returned invalid release metadata.', {cause: error}); }
-  if (release.tag_name !== plan.tag || release.prerelease || typeof release.draft !== 'boolean') throw new Error('Unexpected release version or prerelease state.');
+  if (result.status !== 0) {
+    if (!/HTTP 404|\(404\)/.test(result.stderr)) throw new Error(`Could not inspect GitHub release ${plan.tag}: ${result.stderr.trim() || result.status}`);
+    // The tag endpoint only returns published releases. Authenticated listings
+    // also include drafts, including the one just created by this publisher.
+    const listed = run('gh', ['api', '--hostname', 'github.com', '--paginate', '--slurp', `repos/${repository}/releases?per_page=100`], {cwd: plan.root, timeout: 60_000});
+    if (listed.status !== 0) throw new Error(`Could not inspect GitHub release list: ${listed.stderr.trim() || listed.status}`);
+    let pages;
+    try { pages = JSON.parse(listed.stdout); } catch (error) { throw new Error('GitHub returned invalid release-list metadata.', {cause: error}); }
+    if (!Array.isArray(pages) || pages.some(page => !Array.isArray(page)
+        || page.some(item => !item || typeof item !== 'object' || typeof item.tag_name !== 'string'))) throw new Error('GitHub returned invalid release-list metadata.');
+    const matches = pages.flat().filter(item => item.tag_name === plan.tag);
+    if (matches.length > 1) throw new Error(`Multiple GitHub releases match ${plan.tag}; refusing to choose a draft.`);
+    if (!matches.length) return null;
+    [release] = matches;
+  } else {
+    try { release = JSON.parse(result.stdout); } catch (error) { throw new Error('GitHub returned invalid release metadata.', {cause: error}); }
+  }
+  if (!release || typeof release !== 'object' || release.tag_name !== plan.tag || release.prerelease !== false
+      || typeof release.draft !== 'boolean' || !Array.isArray(release.assets)) throw new Error('Unexpected release version, prerelease state or asset metadata.');
   return release;
 }
 async function sha256(file) {
@@ -105,16 +137,21 @@ async function verifyRemoteAsset(plan, release, expected, run = commandRunner) {
   } finally { await fs.rm(temporary, {recursive: true, force: true}); }
 }
 
-function printPlan(plan, checkout, log) {
+function printPlan(plan, checkout, log, resumeArtifacts = false) {
+  if (resumeArtifacts) {
+    log(`CloutDock ${plan.tag} artifact recovery\nCheckout: ${checkout.head} (source will not be published)\nAssets: ${plan.releaseDirectory}/{${plan.assetName},SHA256SUMS,manifest.json}\nGitHub: require the existing tag and release; verify preserved artifacts, upload missing draft assets, then publish\nHomebrew: ${plan.tapDirectory}/Casks/cloutdock.rb + README.md, scoped commit and push\nTests, build, source commits/pushes, tag changes and cleanup: skipped\n`);
+    return;
+  }
   log(`CloutDock ${plan.tag} on main\nCommit: ${checkout.pending ? `publish ${plan.tag} (pending changes)` : checkout.head}\nTests: npm test; xcrun swift test\nBuild: npm run dist:mac\nAssets: ${plan.releaseDirectory}/{${plan.assetName},SHA256SUMS,manifest.json}\nGitHub: push main and ${plan.tag}, upload and verify assets in a draft, then publish\nHomebrew: ${plan.tapDirectory}/Casks/cloutdock.rb + README.md, scoped commit and push\nCleanup: generated caches after GitHub and Homebrew succeed\n\n${plan.notes}`);
 }
 
-async function publishRelease({root = projectDirectory, dryRun = false, resume = false, tapDirectory,
+async function publishRelease({root = projectDirectory, dryRun = false, resume = false, resumeArtifacts = false, tapDirectory,
   run = commandRunner, log = console.log, platform = process.platform, architecture = process.arch,
   brewModule, cleanupModule} = {}) {
+  if (resumeArtifacts && !resume) throw new Error('--resume-artifacts requires --resume.');
   const plan = await releasePlan(root, {tapDirectory});
   let checkout = inspectCheckout(plan, run);
-  if (dryRun) { printPlan(plan, checkout, log); return {plan, dryRun: true}; }
+  if (dryRun) { printPlan(plan, checkout, log, resumeArtifacts); return {plan, dryRun: true}; }
   if (platform !== 'darwin' || architecture !== 'arm64') throw new Error('Publishing currently requires Apple Silicon and macOS 14 or newer.');
   if (Number(process.versions.node.split('.')[0]) < 26) throw new Error('Node.js 26 or newer is required.');
   brewModule ||= require('./publish-brew.cjs');
@@ -122,51 +159,79 @@ async function publishRelease({root = projectDirectory, dryRun = false, resume =
   return cleanupModule.withPublishLock(plan.root, {purpose: 'publish'}, async token => {
     const command = (name, args, options) => checked(run, plan.root, name, args, options);
     const git = args => command('git', args);
+    const recoverySnapshot = resumeArtifacts ? await checkoutSnapshot(plan, run) : null;
     command('gh', ['auth', 'status', '--hostname', 'github.com']);
     command('brew', ['--version']);
     command('ruby', ['--version']);
-    command('xcrun', ['--find', 'swift']);
+    if (!resumeArtifacts) command('xcrun', ['--find', 'swift']);
     await brewModule.inspectLocalTap(plan.tapDirectory, {version: plan.version, allowPendingPublication: true});
     git(['fetch', '--tags', 'origin', 'main']);
-    if (!/^\d+\s+0$/.test(git(['rev-list', '--left-right', '--count', 'HEAD...refs/remotes/origin/main']))) throw new Error('main is behind or diverged from origin/main; synchronize it before publishing.');
+    if (!resumeArtifacts && !/^\d+\s+0$/.test(git(['rev-list', '--left-right', '--count', 'HEAD...refs/remotes/origin/main']))) throw new Error('main is behind or diverged from origin/main; synchronize it before publishing.');
     const tagged = run('git', ['show-ref', '--verify', '--quiet', `refs/tags/${plan.tag}`], {cwd: plan.root});
     if (![0, 1].includes(tagged.status)) throw new Error('Could not inspect the release tag.');
+    if (resumeArtifacts && tagged.status !== 0) throw new Error('--resume-artifacts requires the existing fetched release tag.');
     let release = githubRelease(plan, run);
+    if (resumeArtifacts && !release) throw new Error('--resume-artifacts requires an existing GitHub draft or published release.');
     if (!resume && (tagged.status === 0 || release)) throw new Error(`${plan.tag} already exists. Use --resume to finish this exact release without overwriting assets.`);
     checkout = inspectCheckout(plan, run);
-    if (resume) {
+    if (resume && !resumeArtifacts) {
       if (checkout.pending) throw new Error('--resume requires a clean checkout at the original release commit.');
       if (tagged.status === 0 && git(['rev-parse', `${plan.tag}^{commit}`]) !== checkout.head) throw new Error('The release tag points to another commit.');
       if (release && tagged.status !== 0) throw new Error('A GitHub release exists without its fetched tag; refusing to guess its commit.');
-    } else {
+    } else if (!resumeArtifacts) {
       git(['add', '-A']);
       const staged = run('git', ['diff', '--cached', '--quiet'], {cwd: plan.root});
       if (staged.status === 1) git(['commit', '-m', `publish ${plan.tag}`]);
       else if (staged.status !== 0) throw new Error('Could not inspect staged release changes.');
     }
-    const head = git(['rev-parse', 'HEAD']);
-    const committedPlan = await releasePlan(plan.root, {tapDirectory: plan.tapDirectory});
-    if (committedPlan.version !== plan.version || committedPlan.notes !== plan.notes) throw new Error('Release metadata changed during preparation; review and retry.');
-    log(`Testing and packaging ${plan.tag} from ${head}`);
-    command('npm', ['test'], {inherit: true});
-    const env = {CLOUTDOCK_TEST_NODE: process.execPath};
-    if (!process.env.DEVELOPER_DIR && existsSync('/Applications/Xcode.app/Contents/Developer')) env.DEVELOPER_DIR = '/Applications/Xcode.app/Contents/Developer';
-    command('xcrun', ['swift', 'test'], {inherit: true, env});
-    command('npm', ['run', 'dist:mac'], {inherit: true});
-    if (git(['status', '--porcelain'])) throw new Error('Tests/build changed the working tree; review and commit those changes before publishing.');
-    if (git(['rev-parse', 'HEAD']) !== head || git(['branch', '--show-current']) !== 'main') throw new Error('The checkout changed during the release build.');
+    const head = git(['rev-parse', resumeArtifacts ? `${plan.tag}^{commit}` : 'HEAD']);
+    if (resumeArtifacts) {
+      log(`Recovering preserved ${plan.tag} artifacts from ${head}; current source will not be built or published.`);
+    } else {
+      const committedPlan = await releasePlan(plan.root, {tapDirectory: plan.tapDirectory});
+      if (committedPlan.version !== plan.version || committedPlan.notes !== plan.notes) throw new Error('Release metadata changed during preparation; review and retry.');
+      log(`Testing and packaging ${plan.tag} from ${head}`);
+      command('npm', ['test'], {inherit: true});
+      const env = {CLOUTDOCK_TEST_NODE: process.execPath};
+      if (!process.env.DEVELOPER_DIR && existsSync('/Applications/Xcode.app/Contents/Developer')) env.DEVELOPER_DIR = '/Applications/Xcode.app/Contents/Developer';
+      command('xcrun', ['swift', 'test'], {inherit: true, env});
+      command('npm', ['run', 'dist:mac'], {inherit: true});
+      if (git(['status', '--porcelain'])) throw new Error('Tests/build changed the working tree; review and commit those changes before publishing.');
+      if (git(['rev-parse', 'HEAD']) !== head || git(['branch', '--show-current']) !== 'main') throw new Error('The checkout changed during the release build.');
+    }
     const artifacts = await loadArtifacts(plan, head);
+    let remoteRecoveryTagVerified = false;
+    const verifyRecoveryState = async () => {
+      if (!resumeArtifacts) return;
+      if (await checkoutSnapshot(plan, run) !== recoverySnapshot) throw new Error('The checkout changed during artifact recovery; keeping all artifacts.');
+      if (git(['rev-parse', `${plan.tag}^{commit}`]) !== head) throw new Error('The release tag changed during artifact recovery.');
+      if (!remoteRecoveryTagVerified) {
+        const tagRef = `refs/tags/${plan.tag}`, peeledRef = `${tagRef}^{}`;
+        const refs = new Map();
+        for (const line of git(['ls-remote', '--tags', 'origin', tagRef, peeledRef]).split('\n').filter(Boolean)) {
+          const [sha, ref, extra] = line.split('\t');
+          if (extra !== undefined || !/^[a-f0-9]{40}$/.test(sha) || ![tagRef, peeledRef].includes(ref) || refs.has(ref)) throw new Error('Unexpected remote release tag metadata.');
+          refs.set(ref, sha);
+        }
+        if (!refs.has(tagRef) || (refs.get(peeledRef) || refs.get(tagRef)) !== head) throw new Error('The remote release tag must already match the preserved artifact commit.');
+        remoteRecoveryTagVerified = true;
+      }
+    };
     const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'cloutdock-publish-'));
     try {
       const notes = path.join(temporary, 'release-notes.md');
       await fs.writeFile(notes, plan.notes, {mode: 0o600});
-      const beforePush = inspectCheckout(plan, run);
-      if (beforePush.head !== head || beforePush.pending) throw new Error('The checkout changed after packaging; review it before publishing.');
-      git(['push', 'origin', `${head}:refs/heads/main`]);
-      if (tagged.status !== 0) git(['tag', '-a', plan.tag, head, '-F', notes]);
-      if (git(['rev-parse', `${plan.tag}^{commit}`]) !== head) throw new Error('The tag changed during publication.');
-      const tagObject = git(['rev-parse', `refs/tags/${plan.tag}`]);
-      git(['push', 'origin', `${tagObject}:refs/tags/${plan.tag}`]);
+      if (resumeArtifacts) {
+        await verifyRecoveryState();
+      } else {
+        const beforePush = inspectCheckout(plan, run);
+        if (beforePush.head !== head || beforePush.pending) throw new Error('The checkout changed after packaging; review it before publishing.');
+        git(['push', 'origin', `${head}:refs/heads/main`]);
+        if (tagged.status !== 0) git(['tag', '-a', plan.tag, head, '-F', notes]);
+        if (git(['rev-parse', `${plan.tag}^{commit}`]) !== head) throw new Error('The tag changed during publication.');
+        const tagObject = git(['rev-parse', `refs/tags/${plan.tag}`]);
+        git(['push', 'origin', `${tagObject}:refs/tags/${plan.tag}`]);
+      }
       if (!release) {
         command('gh', ['release', 'create', plan.tag, '--repo', repository, '--verify-tag', '--draft', '--title', plan.tag, '--notes-file', notes]);
         release = githubRelease(plan, run);
@@ -175,19 +240,27 @@ async function publishRelease({root = projectDirectory, dryRun = false, resume =
       for (const expected of artifacts) {
         if (!(release.assets || []).some(item => item.name === expected.name)) {
           if (!release.draft) throw new Error(`Published release is missing ${expected.name}; published assets are never changed.`);
+          await verifyRecoveryState();
           command('gh', ['release', 'upload', plan.tag, expected.file, '--repo', repository]);
           release = githubRelease(plan, run);
           if (!release) throw new Error('The release disappeared during upload.');
         }
         await verifyRemoteAsset(plan, release, expected, run);
       }
-      if (release.draft) command('gh', ['release', 'edit', plan.tag, '--repo', repository, '--draft=false', '--latest']);
+      if (release.draft) {
+        await verifyRecoveryState();
+        command('gh', ['release', 'edit', plan.tag, '--repo', repository, '--draft=false', '--latest']);
+      }
       release = githubRelease(plan, run);
       if (!release || release.draft) throw new Error('GitHub has not published the verified release.');
       for (const expected of artifacts) await verifyRemoteAsset(plan, release, expected, run);
       log(`GitHub release published: https://github.com/${repository}/releases/tag/${plan.tag}`);
       try { await brewModule.publishBrew({root: plan.root, version: plan.version, tapDirectory: plan.tapDirectory}); }
       catch (error) { throw new Error(`GitHub release is ready, but Homebrew failed. Retry with npm run publish:brew. ${error.message}`, {cause: error}); }
+      if (resumeArtifacts) {
+        log(`Recovered ${plan.tag}: brew install --cask oliverjessner/tap/cloutdock\nArtifact recovery skips cleanup and preserves the current checkout and release files.`);
+        return {plan, head, release, recoveredArtifacts: true};
+      }
       let cleanup;
       try {
         const finalCheckout = inspectCheckout(plan, run);
@@ -203,12 +276,12 @@ async function publishRelease({root = projectDirectory, dryRun = false, resume =
 }
 
 async function main() {
-  const {values} = parseArgs({options: {'dry-run': {type: 'boolean'}, resume: {type: 'boolean'}, help: {type: 'boolean', short: 'h'}}});
+  const {values} = parseArgs({options: {'dry-run': {type: 'boolean'}, resume: {type: 'boolean'}, 'resume-artifacts': {type: 'boolean'}, help: {type: 'boolean', short: 'h'}}});
   if (values.help) {
-    console.log(`Usage: npm run publish -- [--dry-run] [--resume]\n\nCommit pending changes on main, test/build an ARM64 DMG, push main and its tag,\nupload verified assets to GitHub, publish the Homebrew cask in ../homebrew-tap,\nthen clean generated output. --dry-run only prints the local plan; --resume\nfinishes the same clean, tagged commit without replacing published assets.\n\nRequires macOS 14+, Apple Silicon, Node 26+, Xcode with XCTest, authenticated gh\nand Homebrew. HOMEBREW_TAP_DIR overrides ../homebrew-tap.\nHomebrew-only retry: npm run publish:brew\nCleanup preview: npm run cleanup\n`);
+    console.log(`Usage: npm run publish -- [--dry-run] [--resume [--resume-artifacts]]\n\nCommit pending changes on main, test/build an ARM64 DMG, push main and its tag,\nupload verified assets to GitHub, publish the Homebrew cask in ../homebrew-tap,\nthen clean generated output. --dry-run only prints the local plan; --resume\nfinishes the same clean, tagged commit without replacing published assets.\n\n--resume --resume-artifacts recovers an existing release from preserved DMG,\nchecksums and manifest matching its existing tag commit. Current source may\nbe edited or newer: no build, tests, source commit/push, tag change or cleanup\nis performed. The checkout must remain unchanged during recovery.\n\nRequires macOS 14+, Apple Silicon, Node 26+, authenticated gh and Homebrew.\nNormal publishing also requires Xcode with XCTest. HOMEBREW_TAP_DIR overrides\n../homebrew-tap. Homebrew-only retry: npm run publish:brew\nCleanup preview: npm run cleanup\n`);
     return;
   }
-  await publishRelease({dryRun: Boolean(values['dry-run']), resume: Boolean(values.resume)});
+  await publishRelease({dryRun: Boolean(values['dry-run']), resume: Boolean(values.resume), resumeArtifacts: Boolean(values['resume-artifacts'])});
 }
-if (require.main === module) main().catch(error => { console.error(`Publish failed: ${error.message}\nFailed publication keeps local artifacts. Use --resume only with the same version and commit.`); process.exitCode = 1; });
+if (require.main === module) main().catch(error => { console.error(`Publish failed: ${error.message}\nFailed publication keeps local artifacts. Use --resume with the same clean version and commit,\nor --resume --resume-artifacts to recover preserved files matching the existing release tag.`); process.exitCode = 1; });
 module.exports = {releasePlan, inspectCheckout, loadArtifacts, verifyRemoteAsset, publishRelease, commandRunner, sha256};
