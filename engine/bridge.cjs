@@ -199,20 +199,17 @@ function abortable(promise, signal) {
   });
 }
 
-async function runOperation(operation, request, { api, signal, emit = () => {}, readAction, launchBrowser, createSessionFetch, now = () => new Date() }) {
+async function runOperation(operation, request, { api, signal, emit = () => {}, readAction, launchBrowser, now = () => new Date() }) {
   const { account, sessionDir } = validateRequest(request);
   const session = `cloutdock-${account.id}`;
   if (operation === 'fetch') {
     try {
-      const sessionFetch = account.platform === 'linkedin' && account.useSession && createSessionFetch
-        ? await abortable(createSessionFetch({ url: account.url, session, sessionDir, signal }), signal) : undefined;
       const result = await abortable(api.extractSocialInsights(account.url, {
         mode: 'auto', consent: 'reject', timeout: 30_000, insecure: false, cacheTtlMs: 0, signal,
         // The pinned Fetchary 3 defaults to a device profile for public requests.
         // Instagram and Threads expose their public counts with native defaults.
         ...(['instagram','threads'].includes(account.platform) ? {profileRotation: 'off'} : {}),
         ...(launchBrowser ? {launchBrowser} : {}),
-        ...(sessionFetch ? {fetch: sessionFetch} : {}),
         ...(account.useSession ? {session,sessionDir} : {}),
       }), signal);
       return normalizeInsight(account,result,now());

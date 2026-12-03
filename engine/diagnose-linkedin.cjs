@@ -8,7 +8,6 @@ const { BridgeError, runOperation, validateRequest } = require('./bridge.cjs');
 const { makeBrowserOwner, sanitizeEnvironment } = require('./worker.cjs');
 const { knownErrorDetail } = require('./error-details.cjs');
 const { startLinkedInHttpTrace } = require('./linkedin-http-diagnostics.cjs');
-const { createLinkedInSessionFetch } = require('./linkedin-session-fetch.cjs');
 
 const ERROR_NAMES = new Set(['Error', 'TypeError', 'AbortError', 'TimeoutError',
   'FetcharyFetchError', 'FetcharyBrowserError', 'FetcharyValidationError', 'FetcharyNotFoundError']);
@@ -61,7 +60,7 @@ function readAccount(dataDirectory, accountID) {
   } finally { database?.close(); }
 }
 
-async function diagnose(request, { api, launchBrowser, createSessionFetch, signal, now } = {}) {
+async function diagnose(request, { api, launchBrowser, signal, now } = {}) {
   let errors = [];
   const started = performance.now();
   const trace = startLinkedInHttpTrace();
@@ -71,7 +70,7 @@ async function diagnose(request, { api, launchBrowser, createSessionFetch, signa
         try { return await api.extractSocialInsights(...args); }
         catch (error) { errors = sanitizedErrorChain(error); throw error; }
       } },
-      launchBrowser, createSessionFetch, signal, now,
+      launchBrowser, signal, now,
     });
     return { diagnosticVersion: 2, platform: 'linkedin', useSession: request.account.useSession === true,
       durationMs: Math.round(performance.now() - started),
@@ -101,7 +100,7 @@ async function main() {
   process.on('SIGINT', cancel); process.on('SIGTERM', cancel);
   const timer = setTimeout(() => controller.abort(new BridgeError('deadline', 'Zeitüberschreitung.')), 65_000);
   try {
-    const result = await diagnose(request, { api, signal: controller.signal, launchBrowser: settings => owner.launchBrowser(settings), createSessionFetch: createLinkedInSessionFetch });
+    const result = await diagnose(request, { api, signal: controller.signal, launchBrowser: settings => owner.launchBrowser(settings) });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   } finally {
     clearTimeout(timer);

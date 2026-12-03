@@ -5,12 +5,17 @@
   "description": "Local Fetchary bridge for CloutDock",
   "license": "MIT",
   "type": "commonjs",
-  "engines": { "node": ">=26.0.0" },
+  "engines": {
+    "node": ">=26.0.0"
+  },
   "scripts": {
     "test": "node --test test/*.test.cjs",
     "check": "node --check worker.cjs && node --check bridge.cjs"
   },
   "dependencies": {
-    "fetchary": "https://github.com/oliverjessner/fetchary/archive/98b7fbe04730d9f6c61d671cdcca8533d79d3ed8.tar.gz"
+    "fetchary": "3.0.1"
+  },
+  "allowScripts": {
+    "fetchary@3.0.1": true
   }
 }

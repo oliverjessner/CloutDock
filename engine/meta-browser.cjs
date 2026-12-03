@@ -1,6 +1,6 @@
 'use strict';
 
-// Fetchary 98b7fbe's guarded transport requires the exact bytes of every
+// Fetchary 3.0.1's guarded transport requires the exact bytes of every
 // intercepted upload. Instagram/Threads optional multipart analytics at /ajax/bz can
 // omit those bytes from CDP, causing an otherwise readable capture to fail.
 // Do not forward that telemetry. Profile/API/document requests retain Fetchary's
