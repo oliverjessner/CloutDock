@@ -20,23 +20,11 @@ the same account-scoped session still belongs to the original LinkedIn host.
 Verified login-navigation blocks (403, 429 or 999) use the safe `login_blocked`
 protocol code. Native callbacks enter the main actor before updating login UI.
 
-LinkedIn refreshes with an opted-in saved session use `linkedin-session-fetch.cjs`
-through Fetchary's public `fetch` option. The pinned library otherwise recreates
-the Cookie header from its saved snapshot at every redirect and ignores the
-response's cookie updates. The adapter applies valid updates in memory before
-the next request, respecting cookie domain, path, expiry and deletion. An
-explicit invalidation of the effective `li_at` ends the request with a sanitized
-401 (`login_required`) instead of repeatedly sending the rejected cookie. The
-stored session is kept for the user's reconnect/logout actions. No cookies are
-saved during a refresh.
-
-The adapter delegates each manual HTTP hop to the **pinned internal**
-`src/capture/http.js` `readResource` function and reads the saved session with
-`src/auth/sessions.js` `readSession`. DNS validation, pinned addresses, TLS
-verification, cancellation and response size limits still run there; it does
-not use global `fetch`, patch dependencies or raise the redirect limit. These
-internal APIs are checked during the macOS build alongside the browser launcher.
-Other platforms and anonymous LinkedIn requests keep the original transport.
+Fetchary 3.0.1 applies response cookie updates and deletions in memory before
+following HTTP redirects, respecting domain, path, expiry and secure-cookie
+rules. CloutDock uses that upstream handling directly, without a separate
+LinkedIn transport adapter. Chromium retains ownership of browser-managed
+cookies. Refreshes do not write those updates back to the saved session file.
 
 The result for `fetch` has these keys:
 
@@ -62,12 +50,12 @@ post URLs and GitHub repository counters are intentionally rejected.
 
 ## Lifecycle and dependency
 
-The app uses Fetchary commit
-`98b7fbe04730d9f6c61d671cdcca8533d79d3ed8` (package version 3.0.0). The published npm
-version was unavailable in the build environment, so `package.json` pins the
-GitHub source archive. Its `postinstall` downloads the matching Chrome for
-Testing. A macOS bundle must include both Node 26+ and the installed engine tree,
-including `node_modules/fetchary/.fetchary-browsers`.
+The app pins the published npm package [Fetchary 3.0.1](https://www.npmjs.com/package/fetchary/v/3.0.1)
+to the exact version `3.0.1` in `package.json`. Its `postinstall` downloads the
+matching Chrome for Testing. A macOS bundle must include both Node 26+ and the
+installed engine tree, including `node_modules/fetchary/.fetchary-browsers`.
+`allowScripts` approves only Fetchary 3.0.1's browser installation step for npm
+versions that require explicit lifecycle-script approval.
 `package-lock.json` records dependency versions and integrity hashes. Build with
 `npm ci --omit=dev` so the checked dependency tree is reproducible.
 
@@ -119,12 +107,14 @@ The diagnostic uses the checkout's bridge and installed Fetchary dependency.
 HTTP 999 is classified as blocked; the pinned library's known timeout errors
 are classified as timeouts instead of generic network/parser failures.
 
-`npm test` runs pure unit/integration tests using injected Fetchary responses,
-including missing/zero values, subscriber selection, unknown precision, URL
-validation, authentication confirmation/cancellation, deadlines and bounded
-NDJSON. These tests do not contact any user's social accounts and do not establish
-live availability on individual platforms. Tests run without installing Fetchary;
-the actual worker requires Node 26+ and its pinned dependency.
+`npm test` covers missing/zero values, subscriber selection, unknown precision,
+URL validation, authentication confirmation/cancellation, deadlines and bounded
+NDJSON. Core tests use injected Fetchary responses. The upstream integration
+tests use the installed Fetchary 3.0.1 with simulated HTTP and DNS responses to
+verify response-cookie handling through the real extraction API. They skip
+explicitly when Fetchary is not installed. These tests do not contact any user's
+social accounts or establish live platform availability. The actual worker
+requires Node 26+ and its pinned dependency.
 
 The native validator and bridge use the same URL fixtures in
 `tests/fixtures/profile-urls.json`. Host aliases, case-insensitive handles,
@@ -150,6 +140,11 @@ five minutes; only the imported `main` test entry receives a shorter deadline.
 Captured local results are in `docs/evidence/github-worker-live.json` and
 `docs/evidence/worker-lifecycle.json`. The GitHub response reported unknown
 precision, which is preserved as `approximate: null`.
+These and the platform comparisons below were captured with Fetchary 3.0.0;
+they do not verify live extraction with 3.0.1. A live LinkedIn diagnostic with
+the existing saved session on 2026-12-03 still reached the redirect limit. The
+upstream cookie integration tests pass with simulated responses, but restored
+authenticated extraction has not been demonstrated for that session.
 
 ## Native request profiles
 
@@ -157,13 +152,13 @@ Instagram and Threads fetches explicitly use the public `profileRotation: 'off'`
 Fetchary 3.0 otherwise selects its new notebook request profile in every fresh
 worker. That profile returned no count for the reported accounts, while the native
 profile used by the installed Fetchary 2.2.2 CLI returned its public follower
-count. The app keeps the pinned dependency and verified TLS; other platforms keep
-their existing profile defaults. Saved-session behavior remains unchanged.
+count. The app keeps verified TLS; other platforms keep their existing profile
+defaults. These request-profile settings also apply to opted-in sessions.
 
 The exact Threads CLI URL without `@` redirects to the same canonical app URL.
-With the native profile, the pinned library and actual worker return 1,500 rounded
-public followers (`approximate: true`, source `followerCount`) over HTTP, with no
-browser launch. See `docs/evidence/threads-cli-parity.json`.
+With the native profile, Fetchary 3.0.0 and the actual worker returned 1,500
+rounded public followers (`approximate: true`, source `followerCount`) over HTTP,
+with no browser launch. See `docs/evidence/threads-cli-parity.json`.
 
 ## Meta analytics compatibility
 

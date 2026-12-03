@@ -1,3 +1,8 @@
+# 0.2.0
+
+- Update the bundled Fetchary engine to 3.0.1 with response-cookie handling for HTTP redirects.
+- Remove the temporary LinkedIn cookie adapter and use Fetchary's session handling directly.
+
 # 0.1.0
 
 - Show the total follower count in the macOS menu bar.

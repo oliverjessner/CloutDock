@@ -1,6 +1,6 @@
 # Supported profile sources
 
-CloutDock follows the adapters in the pinned [Fetchary support matrix](https://github.com/oliverjessner/fetchary/blob/98b7fbe04730d9f6c61d671cdcca8533d79d3ed8/docs/SOCIAL_SUPPORT.md).
+CloutDock uses the adapters in the exact npm release [Fetchary 3.0.1](https://www.npmjs.com/package/fetchary/v/3.0.1).
 
 | Platform | Measurement | Generated profile path |
 | --- | --- | --- |
@@ -20,9 +20,10 @@ The menu bar total uses enabled accounts and remains visible when the overview p
 
 Existing accounts saved with profile URLs remain compatible. Editing keeps their profile type, including older YouTube links and LinkedIn company pages. Platform aliases and case-insensitive names are normalized; duplicate canonical profiles are rejected. Individual posts, videos, repositories, service routes and private Telegram links are not account names. Several accounts on one platform are allowed.
 
-Support means the relevant Fetchary adapter exists. Access can still be blocked, require sign-in or omit a count. GitHub, Instagram and Threads returned real follower counts during live acceptance. Instagram and Threads use Fetchary's native request profile to match the working CLI behavior; see [validation](VALIDATION.md). No missing count is replaced by likes, contacts, stars or zero.
+Support means the relevant Fetchary adapter exists. Access can still be blocked, require sign-in or omit a count. GitHub, Instagram and Threads returned real follower counts during earlier live acceptance with Fetchary 3.0.0; this is not live verification of 3.0.1. Instagram and Threads use Fetchary's native request profile to match the working CLI behavior; see [verification](../engine/README.md#verification). No missing count is replaced by likes, contacts, stars or zero.
 
-For connected LinkedIn profiles, refreshes apply response cookie updates for the
-duration of the request. If LinkedIn clears the active authentication cookie,
-CloutDock reports that sign-in is required. Use the account's sign-in action;
-the last known follower count remains available.
+Connected LinkedIn profiles use Fetchary 3.0.1's response-cookie handling for the
+duration of each refresh. If the result requires sign-in, use the account's
+sign-in action; the last known follower count remains available. A live check
+with the existing LinkedIn session on 2026-12-03 still reached the redirect limit;
+this dependency update does not establish restored authenticated extraction.
