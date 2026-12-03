@@ -189,6 +189,62 @@ test('wrapped browser failures retain their actionable status without exposing r
   assert.equal(result.reason,'network_or_parser_error');
 });
 
+test('LinkedIn HTTP 999 remains blocked through wrapped causes and nested timeouts',async()=>{
+  const blocked={status:999,message:'secret LinkedIn response',cause:new Error('request timed out')};
+  for(const error of [blocked,{name:'FetcharyFetchError',message:'secret URL',cause:blocked},
+    {name:'FetcharyBrowserError',phase:'resource',cause:blocked}]){
+    const result=await runOperation('fetch',{...request,account:{...account,platform:'linkedin',url:'https://www.linkedin.com/in/example'}},
+      {api:{extractSocialInsights:async()=>{throw error;}}});
+    assert.equal(result.count,null);assert.equal(result.status,'blocked');assert.equal(result.reason,'blocked');
+    assert.equal(JSON.stringify(result).includes('secret'),false);
+  }
+});
+
+test('pinned timer failures and transport timeout codes remain actionable through browser wrappers',async()=>{
+  const timeouts=[
+    ...['request timed out','DNS lookup timed out','browser capture timed out'].map(message=>new Error(message)),
+    ...['ETIMEDOUT','ESOCKETTIMEDOUT','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT']
+      .map(code=>Object.assign(new Error('secret transport details'),{code})),
+  ];
+  for(const timeout of timeouts){
+    for(const error of [timeout,{name:'FetcharyBrowserError',phase:'resource',message:'secret URL',
+      cause:{name:'FetcharyFetchError',cause:timeout}}]){
+      const result=await runOperation('fetch',request,{api:{extractSocialInsights:async()=>{throw error;}}});
+      assert.equal(result.count,null);assert.equal(result.status,'extraction_error');assert.equal(result.reason,'timeout');
+      assert.equal(JSON.stringify(result).includes('secret'),false);
+    }
+  }
+});
+
+test('timeout detection preserves authentication, rate-limit, validation, launch and cancellation priorities',async()=>{
+  const timeout=new Error('request timed out');
+  for(const [error,status,reason]of [
+    [{status:401,cause:timeout},'login_required','login_required'],
+    [{status:403,cause:timeout},'blocked','blocked'],
+    [{status:429,cause:timeout},'blocked','rate_limited'],
+    [{name:'FetcharyValidationError',cause:timeout},'extraction_error','session_or_configuration_invalid'],
+    [{name:'FetcharyBrowserError',phase:'launch',cause:timeout},'extraction_error','browser_unavailable'],
+  ]){
+    const result=await runOperation('fetch',request,{api:{extractSocialInsights:async()=>{throw error;}}});
+    assert.equal(result.count,null);assert.equal(result.status,status);assert.equal(result.reason,reason);
+  }
+  const controller=new AbortController();
+  const pending=runOperation('fetch',request,{signal:controller.signal,
+    api:{extractSocialInsights:async()=>{await Promise.resolve();controller.abort(new BridgeError('cancelled','secret cancellation'));throw timeout;}}});
+  const cancelled=await pending;
+  assert.equal(cancelled.count,null);assert.equal(cancelled.reason,'cancelled');
+  assert.equal(JSON.stringify(cancelled).includes('secret'),false);
+});
+
+test('unrelated errors mentioning timeouts or unknown codes remain generic',async()=>{
+  for(const error of [new Error('secret timeout page content'),new Error('request timed out: secret URL'),
+    Object.assign(new Error('secret transport failure'),{code:'CUSTOM_TIMEOUT'})]){
+    const result=await runOperation('fetch',request,{api:{extractSocialInsights:async()=>{throw error;}}});
+    assert.equal(result.count,null);assert.equal(result.status,'extraction_error');assert.equal(result.reason,'network_or_parser_error');
+    assert.equal(JSON.stringify(result).includes('secret'),false);
+  }
+});
+
 test('overall deadline ends a hung extraction without reporting fresh data',async()=>{
   const controller=new AbortController();
   const pending=runOperation('fetch',request,{api:{extractSocialInsights:()=>new Promise(()=>{})},signal:controller.signal});

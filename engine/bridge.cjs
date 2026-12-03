@@ -156,17 +156,23 @@ function errorChain(error) {
   return chain;
 }
 
+const TIMEOUT_CODES = new Set(['ETIMEDOUT', 'ESOCKETTIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT']);
+// The pinned Fetchary timers use plain Error objects. Match only their exact
+// messages; arbitrary page/transport text must not imply a timeout.
+const TIMEOUT_MESSAGES = new Set(['request timed out', 'DNS lookup timed out', 'browser capture timed out']);
+
 function classifyError(error, signal) {
   if (signal?.aborted) return { status: 'extraction_error', reason: signal.reason?.code === 'deadline' ? 'timeout' : 'cancelled' };
   // Fetchary wraps browser navigation/resource errors. Inspect bounded causes
   // for status codes without exposing upstream messages, URLs or request data.
   const chain = errorChain(error);
-  const status = chain.find(item => [401,403,429].includes(item.status))?.status;
+  const status = chain.find(item => [401,403,429,999].includes(item.status))?.status;
   if (status === 401) return { status: 'login_required', reason: 'login_required' };
-  if ([403,429].includes(status)) return { status: 'blocked', reason: status === 429 ? 'rate_limited' : 'blocked' };
+  if ([403,429,999].includes(status)) return { status: 'blocked', reason: status === 429 ? 'rate_limited' : 'blocked' };
   if (chain.some(item => item.name === 'FetcharyValidationError')) return { status: 'extraction_error', reason: 'session_or_configuration_invalid' };
   if (chain.some(item => item.phase === 'launch')) return { status: 'extraction_error', reason: 'browser_unavailable' };
-  if (chain.some(item => ['AbortError','TimeoutError'].includes(item.name))) return { status: 'extraction_error', reason: 'timeout' };
+  if (chain.some(item => ['AbortError','TimeoutError'].includes(item.name)
+      || TIMEOUT_CODES.has(item.code) || TIMEOUT_MESSAGES.has(item.message))) return { status: 'extraction_error', reason: 'timeout' };
   if (chain.some(item => item.name === 'FetcharyBrowserError' && item.phase === 'resource')) {
     return { status: 'extraction_error', reason: 'browser_capture_failed' };
   }
@@ -193,17 +199,20 @@ function abortable(promise, signal) {
   });
 }
 
-async function runOperation(operation, request, { api, signal, emit = () => {}, readAction, launchBrowser, now = () => new Date() }) {
+async function runOperation(operation, request, { api, signal, emit = () => {}, readAction, launchBrowser, createSessionFetch, now = () => new Date() }) {
   const { account, sessionDir } = validateRequest(request);
   const session = `cloutdock-${account.id}`;
   if (operation === 'fetch') {
     try {
+      const sessionFetch = account.platform === 'linkedin' && account.useSession && createSessionFetch
+        ? await abortable(createSessionFetch({ url: account.url, session, sessionDir, signal }), signal) : undefined;
       const result = await abortable(api.extractSocialInsights(account.url, {
         mode: 'auto', consent: 'reject', timeout: 30_000, insecure: false, cacheTtlMs: 0, signal,
         // The pinned Fetchary 3 defaults to a device profile for public requests.
         // Instagram and Threads expose their public counts with native defaults.
         ...(['instagram','threads'].includes(account.platform) ? {profileRotation: 'off'} : {}),
         ...(launchBrowser ? {launchBrowser} : {}),
+        ...(sessionFetch ? {fetch: sessionFetch} : {}),
         ...(account.useSession ? {session,sessionDir} : {}),
       }), signal);
       return normalizeInsight(account,result,now());

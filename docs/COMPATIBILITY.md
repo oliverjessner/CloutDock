@@ -21,3 +21,8 @@ The menu bar total uses enabled accounts and remains visible when the overview p
 Existing accounts saved with profile URLs remain compatible. Editing keeps their profile type, including older YouTube links and LinkedIn company pages. Platform aliases and case-insensitive names are normalized; duplicate canonical profiles are rejected. Individual posts, videos, repositories, service routes and private Telegram links are not account names. Several accounts on one platform are allowed.
 
 Support means the relevant Fetchary adapter exists. Access can still be blocked, require sign-in or omit a count. GitHub, Instagram and Threads returned real follower counts during live acceptance. Instagram and Threads use Fetchary's native request profile to match the working CLI behavior; see [validation](VALIDATION.md). No missing count is replaced by likes, contacts, stars or zero.
+
+For connected LinkedIn profiles, refreshes apply response cookie updates for the
+duration of the request. If LinkedIn clears the active authentication cookie,
+CloutDock reports that sign-in is required. Use the account's sign-in action;
+the last known follower count remains available.

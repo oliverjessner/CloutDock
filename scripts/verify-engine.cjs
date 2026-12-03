@@ -32,6 +32,10 @@ try {
   if (typeof fetcharyRequire('./src/capture/browser-runtime.js').launchBrowser !== 'function') {
     throw new Error('The pinned Fetchary browser launcher has changed.');
   }
+  if (typeof fetcharyRequire('./src/capture/http.js').readResource !== 'function'
+      || typeof fetcharyRequire('./src/auth/sessions.js').readSession !== 'function') {
+    throw new Error('The pinned Fetchary LinkedIn session transport has changed.');
+  }
   process.stdout.write('Fetchary-API und mitgelieferter Browser geprüft.\n');
 } catch (error) {
   process.stderr.write(`Die Engine ist nicht vollständig portabel: ${error.message}\n`);

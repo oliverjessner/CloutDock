@@ -1,6 +1,6 @@
 {
     "name": "cloutdock",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "private": true,
     "description": "Native macOS menu bar app for your social audience",
     "license": "MIT",
@@ -14,6 +14,7 @@
     "scripts": {
         "test": "node --test engine/test/*.test.cjs scripts/test/*.test.cjs",
         "test:swift": "swift test",
+        "diagnose:linkedin": "node engine/diagnose-linkedin.cjs",
         "build:macos": "bash scripts/build-macos.sh",
         "test:scripts": "node --test scripts/test/*.test.cjs",
         "dist:mac": "bash scripts/build-macos.sh && node scripts/package-macos.cjs",

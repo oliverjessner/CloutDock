@@ -4,6 +4,7 @@
 const path = require('node:path');
 const {BridgeError,JsonLineInput,abortable,runOperation,errorMessage} = require('./bridge.cjs');
 const {guardMetaTelemetry} = require('./meta-browser.cjs');
+const {createLinkedInSessionFetch} = require('./linkedin-session-fetch.cjs');
 
 // A separate worker process owns each extraction and browser lifetime. The fixed
 // Fetchary commit exposes launchBrowser injection but no public dispose method.
@@ -84,6 +85,7 @@ async function main({durationOverride} = {}) {
     try{api=require('fetchary');}catch{throw new BridgeError('engine_unavailable','Fetchary ist nicht vollständig installiert. Bitte die App erneut erstellen.');}
     const result=await runOperation(operation,request,{
       api,signal:controller.signal,emit,readAction:()=>input.read(),launchBrowser:settings=>owner.launchBrowser(settings),
+      createSessionFetch:createLinkedInSessionFetch,
     });
     await owner.close();
     emit(result);

@@ -20,6 +20,24 @@ the same account-scoped session still belongs to the original LinkedIn host.
 Verified login-navigation blocks (403, 429 or 999) use the safe `login_blocked`
 protocol code. Native callbacks enter the main actor before updating login UI.
 
+LinkedIn refreshes with an opted-in saved session use `linkedin-session-fetch.cjs`
+through Fetchary's public `fetch` option. The pinned library otherwise recreates
+the Cookie header from its saved snapshot at every redirect and ignores the
+response's cookie updates. The adapter applies valid updates in memory before
+the next request, respecting cookie domain, path, expiry and deletion. An
+explicit invalidation of the effective `li_at` ends the request with a sanitized
+401 (`login_required`) instead of repeatedly sending the rejected cookie. The
+stored session is kept for the user's reconnect/logout actions. No cookies are
+saved during a refresh.
+
+The adapter delegates each manual HTTP hop to the **pinned internal**
+`src/capture/http.js` `readResource` function and reads the saved session with
+`src/auth/sessions.js` `readSession`. DNS validation, pinned addresses, TLS
+verification, cancellation and response size limits still run there; it does
+not use global `fetch`, patch dependencies or raise the redirect limit. These
+internal APIs are checked during the macOS build alongside the browser launcher.
+Other platforms and anonymous LinkedIn requests keep the original transport.
+
 The result for `fetch` has these keys:
 
 ```json
@@ -73,6 +91,33 @@ Public extractions do not access saved sessions. The native app must opt in with
 `useSession: true` for an explicitly connected account.
 
 ## Verification
+
+For a failing LinkedIn refresh, run this once from the repository with Node 26+:
+
+```bash
+npm run diagnose:linkedin
+```
+
+It selects the active LinkedIn account from the existing app database, opened
+read-only, and makes one fetch with the same options and saved-session setting
+as the app. It does not save observations or change the saved session. The JSON
+reports the result, duration and a bounded error chain containing only known
+error names, phases, HTTP statuses and network codes; URLs, cookie values,
+messages, bodies and stacks are omitted. `-- --account-id ID` selects one of
+multiple LinkedIn accounts; `-- --data-dir /absolute/path` selects another app
+data directory. `CLOUTDOCK_DATA_DIR` is also honored, as in the native app.
+Diagnostic version 2 additionally reports exact known failure categories (such
+as a redirect limit or response size limit), plus up to 24 LinkedIn HTTP
+responses as route categories and status codes. Redirects appear as `profile`,
+`login`, `checkpoint`, `authwall`, `feed`, `home`, `other` or `external`, with no
+profile names, query strings or URLs. A boolean shows whether the login cookie
+was sent, and only known cookie names are reported for response updates. Cookie
+values are never included. The trace observes Node's documented
+[`http.client.response.finish` channel](https://nodejs.org/api/diagnostics_channel.html#event-httpclientresponsefinish)
+without changing the original transport or making extra requests.
+The diagnostic uses the checkout's bridge and installed Fetchary dependency.
+HTTP 999 is classified as blocked; the pinned library's known timeout errors
+are classified as timeouts instead of generic network/parser failures.
 
 `npm test` runs pure unit/integration tests using injected Fetchary responses,
 including missing/zero values, subscriber selection, unknown precision, URL
