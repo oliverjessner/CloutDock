@@ -20,9 +20,11 @@ the same account-scoped session still belongs to the original LinkedIn host.
 Verified login-navigation blocks (403, 429 or 999) use the safe `login_blocked`
 protocol code. Native callbacks enter the main actor before updating login UI.
 
-Fetchary 3.0.1 applies response cookie updates and deletions in memory before
+The configured Fetchary 3.0.2 release is intended to apply response cookie updates and deletions in memory before
 following HTTP redirects, respecting domain, path, expiry and secure-cookie
-rules. CloutDock uses that upstream handling directly, without a separate
+rules. It also honors deletions of expired cookies when the server supplies a
+placeholder value that would be invalid for a new cookie. CloutDock uses that
+upstream handling directly, without a separate
 LinkedIn transport adapter. Chromium retains ownership of browser-managed
 cookies. Refreshes do not write those updates back to the saved session file.
 
@@ -50,14 +52,29 @@ post URLs and GitHub repository counters are intentionally rejected.
 
 ## Lifecycle and dependency
 
-The app pins the published npm package [Fetchary 3.0.1](https://www.npmjs.com/package/fetchary/v/3.0.1)
-to the exact version `3.0.1` in `package.json`. Its `postinstall` downloads the
-matching Chrome for Testing. A macOS bundle must include both Node 26+ and the
-installed engine tree, including `node_modules/fetchary/.fetchary-browsers`.
-`allowScripts` approves only Fetchary 3.0.1's browser installation step for npm
-versions that require explicit lifecycle-script approval.
-`package-lock.json` records dependency versions and integrity hashes. Build with
-`npm ci --omit=dev` so the checked dependency tree is reproducible.
+The repository root's [package.json](../package.json) selects the exact Fetchary
+version `3.0.2`. Its publication is required before the root lockfile can be
+updated and this version installed. The root [package-lock.json](../package-lock.json) records
+dependency versions and integrity hashes. Install from the repository root:
+
+```bash
+npm install
+```
+
+After the dependency update is locked, use `npm ci` for reproducible installs.
+
+There is one maintained npm manifest, lockfile and dependency installation.
+Older checkouts must retire `engine/node_modules` before installing at the root;
+otherwise Node can resolve that older dependency tree before `node_modules` at
+the root. Do not install a second dependency tree inside `engine/`.
+
+Fetchary's `postinstall` downloads the matching Chrome for Testing into
+`node_modules/fetchary/.fetchary-browsers`. The root `allowScripts` approves
+Fetchary 3.0.2's browser installation step for npm versions that require explicit
+lifecycle-script approval. The macOS build uses `npm ci --omit=dev` at the root
+and copies the root manifest, lockfile and `node_modules` alongside the workers
+in `CloutDock.app/Contents/Resources/engine`. The app also bundles Node 26+ and
+the package-local browser for standalone use.
 
 Fetchary's public `launchBrowser` option is wrapped to close browsers before
 worker exit. Resolving the package's matching Chrome executable currently uses
@@ -110,7 +127,7 @@ are classified as timeouts instead of generic network/parser failures.
 `npm test` covers missing/zero values, subscriber selection, unknown precision,
 URL validation, authentication confirmation/cancellation, deadlines and bounded
 NDJSON. Core tests use injected Fetchary responses. The upstream integration
-tests use the installed Fetchary 3.0.1 with simulated HTTP and DNS responses to
+tests use the installed Fetchary 3.0.2 with simulated HTTP and DNS responses to
 verify response-cookie handling through the real extraction API. They skip
 explicitly when Fetchary is not installed. These tests do not contact any user's
 social accounts or establish live platform availability. The actual worker
@@ -140,11 +157,11 @@ five minutes; only the imported `main` test entry receives a shorter deadline.
 Captured local results are in `docs/evidence/github-worker-live.json` and
 `docs/evidence/worker-lifecycle.json`. The GitHub response reported unknown
 precision, which is preserved as `approximate: null`.
-These and the platform comparisons below were captured with Fetchary 3.0.0;
-they do not verify live extraction with 3.0.1. A live LinkedIn diagnostic with
-the existing saved session on 2026-12-03 still reached the redirect limit. The
-upstream cookie integration tests pass with simulated responses, but restored
-authenticated extraction has not been demonstrated for that session.
+These and the platform comparisons below were captured with Fetchary 3.0.0.
+A later live LinkedIn diagnostic using Fetchary 3.0.1 with the existing saved
+session on 2026-12-03 still reached the redirect limit. Both observations
+precede the migration to 3.0.2. Live authenticated LinkedIn extraction with
+3.0.2 remains to be verified.
 
 ## Native request profiles
 

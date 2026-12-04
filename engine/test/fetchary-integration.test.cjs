@@ -5,16 +5,21 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
+const { createRequire } = require('node:module');
 const { runOperation } = require('../bridge.cjs');
 
-const EXPECTED_VERSION = '3.0.1';
 const engineDirectory = path.resolve(__dirname, '..');
+const projectDirectory = path.resolve(engineDirectory, '..');
+const rootManifest = require(path.join(projectDirectory, 'package.json'));
+const configuredVersion = rootManifest.dependencies?.fetchary;
+const rootRequire = createRequire(path.join(projectDirectory, 'package.json'));
+const workerRequire = createRequire(path.join(engineDirectory, 'worker.cjs'));
 const account = { id: 'integration-fixture', platform: 'linkedin',
   url: 'https://www.linkedin.com/in/integration-fixture', useSession: true };
 
 let fetcharyEntry, fetchary, installedManifest;
 try {
-  fetcharyEntry = require.resolve('fetchary');
+  fetcharyEntry = rootRequire.resolve('fetchary');
 } catch (error) {
   // A checkout's pure tests also run before dependencies are installed. A
   // partially installed/broken package must fail instead of silently skipping.
@@ -24,7 +29,7 @@ if (fetcharyEntry) {
   installedManifest = require(path.join(path.dirname(fetcharyEntry), '..', 'package.json'));
   fetchary = require(fetcharyEntry);
 }
-const integrationOptions = { skip: fetchary ? false : 'Fetchary is not installed; run npm ci --prefix engine to run the integration checks.' };
+const integrationOptions = { skip: fetchary ? false : 'Fetchary is not installed at the project root; run npm ci to run the integration checks.' };
 
 async function fixture(t) {
   const sessionDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cloutdock-fetchary-integration-'));
@@ -57,7 +62,7 @@ function redirect(location, updates = []) {
 function page(html) { return new Response(html, { headers: { 'content-type': 'text/html' } }); }
 
 async function extractThroughBridge(request, transport) {
-  assert.equal(installedManifest.version, EXPECTED_VERSION);
+  assert.equal(installedManifest.version, configuredVersion);
   return runOperation('fetch', request, {
     // The obsolete app-specific transport must not be used. The injected API
     // below supplies only hermetic network fixtures to the real upstream API.
@@ -86,18 +91,32 @@ async function extractThroughBridge(request, transport) {
   });
 }
 
-test('engine manifest, lockfile and installed package agree on exact registry Fetchary 3.0.1', async () => {
-  const manifest = JSON.parse(await fs.readFile(path.join(engineDirectory, 'package.json'), 'utf8'));
-  const lock = JSON.parse(await fs.readFile(path.join(engineDirectory, 'package-lock.json'), 'utf8'));
-  assert.equal(manifest.dependencies.fetchary, EXPECTED_VERSION);
-  assert.equal(lock.packages[''].dependencies.fetchary, EXPECTED_VERSION);
-  assert.equal(lock.packages['node_modules/fetchary'].version, EXPECTED_VERSION);
-  assert.equal(lock.packages['node_modules/fetchary'].resolved, `https://registry.npmjs.org/fetchary/-/fetchary-${EXPECTED_VERSION}.tgz`);
+test('one root manifest and lockfile pin the same exact registry Fetchary release', async () => {
+  const lock = JSON.parse(await fs.readFile(path.join(projectDirectory, 'package-lock.json'), 'utf8'));
+  assert.match(configuredVersion, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
+  assert.equal(rootManifest.allowScripts?.[`fetchary@${configuredVersion}`], true, 'the exact configured Fetchary postinstall approval must move with the dependency');
+  assert.equal(lock.packages[''].name, rootManifest.name);
+  assert.equal(lock.packages[''].version, rootManifest.version);
+  assert.equal(lock.packages[''].dependencies.fetchary, configuredVersion);
+  assert.equal(lock.packages['node_modules/fetchary'].version, configuredVersion);
+  assert.equal(lock.packages['node_modules/fetchary'].resolved, `https://registry.npmjs.org/fetchary/-/fetchary-${configuredVersion}.tgz`);
   assert.match(lock.packages['node_modules/fetchary'].integrity, /^sha512-/);
-  if (installedManifest) assert.equal(installedManifest.version, EXPECTED_VERSION);
+  if (installedManifest) assert.equal(installedManifest.version, configuredVersion);
+  for (const obsolete of ['package.json', 'package-lock.json']) {
+    await assert.rejects(fs.access(path.join(engineDirectory, obsolete)), { code: 'ENOENT' });
+  }
 });
 
-test('actual Fetchary 3.0.1 rotates saved LinkedIn cookies before redirecting and preserves the session file', integrationOptions, async t => {
+test('the source worker resolves the root Fetchary installation without a nested dependency shadow', integrationOptions, async () => {
+  const fromRoot = await fs.realpath(fetcharyEntry);
+  const fromWorker = await fs.realpath(workerRequire.resolve('fetchary'));
+  assert.equal(fromWorker, fromRoot, 'engine/node_modules must not override the root Fetchary dependency');
+  const installation = await fs.realpath(path.join(projectDirectory, 'node_modules', 'fetchary'));
+  const relative = path.relative(installation, fromWorker);
+  assert.ok(relative && !relative.startsWith('..') && !path.isAbsolute(relative));
+});
+
+test('the configured Fetchary release rotates saved LinkedIn cookies before redirecting and preserves the session file', integrationOptions, async t => {
   const session = await fixture(t), observed = [];
   for (let extraction = 0; extraction < 2; extraction++) {
     let requests = 0;
@@ -127,7 +146,7 @@ test('actual Fetchary 3.0.1 rotates saved LinkedIn cookies before redirecting an
   assert.equal(observed.length, 4, 'independent extractions reload the saved snapshot rather than sharing mutations');
 });
 
-test('actual Fetchary 3.0.1 never replays cookies deleted during redirects and returns a login wall through the bridge', integrationOptions, async t => {
+test('the configured Fetchary release accepts deletion placeholders and never replays deleted authentication through redirects', integrationOptions, async t => {
   const session = await fixture(t), observed = [];
   const cleared = `${account.url}?cleared=1`, login = 'https://www.linkedin.com/login';
   const result = await extractThroughBridge(session.request, async (target, settings) => {
@@ -136,8 +155,10 @@ test('actual Fetchary 3.0.1 never replays cookies deleted during redirects and r
     if (target === account.url) {
       assert.ok(sent.includes('li_at=old-fixture-token'));
       return redirect(cleared, [
-        'li_at=; Domain=www.linkedin.com; Path=/; Secure; Max-Age=0',
-        'liap=; Domain=.www.linkedin.com; Path=/; Secure; Max-Age=0',
+        // LinkedIn uses a placeholder that is not a valid stored cookie value.
+        // Max-Age=0 must still delete its identity before value validation.
+        'li_at=delete me; Domain=www.linkedin.com; Path=/; Secure; Max-Age=0',
+        'liap=delete me; Domain=.www.linkedin.com; Path=/; Secure; Max-Age=0',
       ]);
     }
     assert.deepEqual(sent, ['bcookie=fixture-routing'], 'deleted authentication must remain absent on every later hop');

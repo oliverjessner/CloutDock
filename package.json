@@ -4,6 +4,7 @@
     "private": true,
     "description": "Native macOS menu bar app for your social audience",
     "license": "MIT",
+    "type": "commonjs",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/oliverjessner/CloutDock.git"
@@ -13,6 +14,8 @@
     },
     "scripts": {
         "test": "node --test engine/test/*.test.cjs scripts/test/*.test.cjs",
+        "test:engine": "node --test engine/test/*.test.cjs",
+        "check:engine": "node --check engine/worker.cjs && node --check engine/bridge.cjs",
         "test:swift": "swift test",
         "diagnose:linkedin": "node engine/diagnose-linkedin.cjs",
         "build:macos": "bash scripts/build-macos.sh",
@@ -23,5 +26,11 @@
         "publish:brew": "node scripts/publish-brew.cjs",
         "cleanup": "node scripts/cleanup.cjs",
         "cleanup:build-cache": "node scripts/cleanup.cjs"
+    },
+    "dependencies": {
+        "fetchary": "3.0.2"
+    },
+    "allowScripts": {
+        "fetchary@3.0.2": true
     }
 }

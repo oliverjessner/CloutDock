@@ -45,12 +45,9 @@ CLOUTDOCK_VERSION="$("$CLOUTDOCK_NODE" -e '
 printf '%s\n' 'Installiere Fetchary und den zugehörigen Browser …'
 # Fetchary's install script downloads Chrome for Testing once during the build.
 # Its cache is package-local and is copied into the app below.
-if [[ -f "$CLOUTDOCK_PROJECT_DIR/engine/package-lock.json" ]]; then
-  "$CLOUTDOCK_NODE" "$CLOUTDOCK_NPM" ci --prefix "$CLOUTDOCK_PROJECT_DIR/engine" --omit=dev --ignore-scripts=false --no-audit --no-fund
-else
-  "$CLOUTDOCK_NODE" "$CLOUTDOCK_NPM" install --prefix "$CLOUTDOCK_PROJECT_DIR/engine" --omit=dev --ignore-scripts=false --no-audit --no-fund
-fi
-"$CLOUTDOCK_NODE" "$CLOUTDOCK_PROJECT_DIR/scripts/verify-engine.cjs" "$CLOUTDOCK_PROJECT_DIR/engine"
+"$CLOUTDOCK_NODE" "$CLOUTDOCK_PROJECT_DIR/scripts/stage-engine.cjs" --check-root "$CLOUTDOCK_PROJECT_DIR"
+"$CLOUTDOCK_NODE" "$CLOUTDOCK_NPM" ci --prefix "$CLOUTDOCK_PROJECT_DIR" --omit=dev --ignore-scripts=false --no-audit --no-fund
+"$CLOUTDOCK_NODE" "$CLOUTDOCK_PROJECT_DIR/scripts/verify-engine.cjs" "$CLOUTDOCK_PROJECT_DIR"
 
 printf '%s\n' 'Prüfe den Worker …'
 "$CLOUTDOCK_NODE" --test "$CLOUTDOCK_PROJECT_DIR"/engine/test/*.test.cjs
@@ -90,15 +87,7 @@ cp "$CLOUTDOCK_PROJECT_DIR/Resources/Info.plist" "$CLOUTDOCK_APP/Contents/Info.p
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $CLOUTDOCK_VERSION" "$CLOUTDOCK_APP/Contents/Info.plist"
 cp "$CLOUTDOCK_PROJECT_DIR/LICENSE" "$CLOUTDOCK_APP/Contents/Resources/LICENSE"
 cp "$CLOUTDOCK_RUNTIME_DIR/LICENSE" "$CLOUTDOCK_APP/Contents/Resources/NODE-LICENSE"
-cp "$CLOUTDOCK_PROJECT_DIR/engine/package.json" "$CLOUTDOCK_APP/Contents/Resources/engine/package.json"
-cp "$CLOUTDOCK_PROJECT_DIR"/engine/*.cjs "$CLOUTDOCK_APP/Contents/Resources/engine/"
-if [[ -f "$CLOUTDOCK_PROJECT_DIR/engine/package-lock.json" ]]; then
-  cp "$CLOUTDOCK_PROJECT_DIR/engine/package-lock.json" "$CLOUTDOCK_APP/Contents/Resources/engine/package-lock.json"
-fi
-if [[ -d "$CLOUTDOCK_PROJECT_DIR/engine/lib" ]]; then
-  /usr/bin/ditto "$CLOUTDOCK_PROJECT_DIR/engine/lib" "$CLOUTDOCK_APP/Contents/Resources/engine/lib"
-fi
-/usr/bin/ditto "$CLOUTDOCK_PROJECT_DIR/engine/node_modules" "$CLOUTDOCK_APP/Contents/Resources/engine/node_modules"
+"$CLOUTDOCK_NODE" "$CLOUTDOCK_PROJECT_DIR/scripts/stage-engine.cjs" "$CLOUTDOCK_PROJECT_DIR" "$CLOUTDOCK_APP/Contents/Resources/engine"
 "$CLOUTDOCK_NODE" "$CLOUTDOCK_PROJECT_DIR/scripts/verify-engine.cjs" "$CLOUTDOCK_APP/Contents/Resources/engine"
 
 # Generate the app icon using AppKit; no design tools or raster dependencies.
