@@ -72,17 +72,24 @@ test('relative browser framework and helper symlinks remain portable after the s
     { source: 'engine/lib/helper-link.cjs', bundled: 'lib/helper-link.cjs', target: 'helper.cjs' },
   ];
   for (const link of links) await fs.symlink(link.target, path.join(item.root, link.source));
-  await stageEngine({ root: item.root, destination: item.destination });
+  // macOS commonly aliases /var to /private/var. Exercise that situation on
+  // every platform instead of relying on the machine's temporary-directory path.
+  const checkoutAlias = path.join(item.root, 'checkout-alias');
+  await fs.symlink(await fs.realpath(item.root), checkoutAlias, 'dir');
+  const destination = path.join(checkoutAlias, path.relative(item.root, item.destination));
+  await stageEngine({ root: checkoutAlias, destination });
+  const realDestination = await fs.realpath(destination);
+  assert.notEqual(destination, realDestination, 'the fixture must exercise a directory alias');
   await fs.rm(path.join(item.root, 'node_modules'), { recursive: true });
   await fs.rm(path.join(item.root, 'engine/lib'), { recursive: true });
   for (const link of links) {
-    const filename = path.join(item.destination, link.bundled);
+    const filename = path.join(destination, link.bundled);
     assert.equal(await fs.readlink(filename), link.target, 'staging must not rewrite a relative link to its checkout path');
-    const relative = path.relative(item.destination, await fs.realpath(filename));
+    const relative = path.relative(realDestination, await fs.realpath(filename));
     assert.ok(relative && !relative.startsWith('..') && !path.isAbsolute(relative));
   }
-  assert.equal(await fs.readFile(path.join(item.destination, `${framework}/Framework`), 'utf8'), 'framework fixture; never executed');
-  assert.equal(createRequire(path.join(item.destination, 'worker.cjs'))('./lib/helper-link.cjs'), 'local-helper');
+  assert.equal(await fs.readFile(path.join(destination, `${framework}/Framework`), 'utf8'), 'framework fixture; never executed');
+  assert.equal(createRequire(path.join(destination, 'worker.cjs'))('./lib/helper-link.cjs'), 'local-helper');
 });
 
 test('obsolete engine manifests and even an empty nested node_modules block staging without deletion', async t => {
