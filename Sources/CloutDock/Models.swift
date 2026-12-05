@@ -253,8 +253,14 @@ enum SocialPlatform: String, Codable, CaseIterable, Identifiable {
 }
 
 enum AudienceMetric: String, Codable, Sendable {
-    case followers, subscribers
-    var label: String { L10n.text(self == .subscribers ? "Abonnenten" : "Follower") }
+    case followers, subscribers, stars
+    var label: String {
+        switch self {
+        case .followers: return L10n.text("Follower")
+        case .subscribers: return L10n.text("Abonnenten")
+        case .stars: return L10n.text("Stars")
+        }
+    }
 }
 
 enum InsightStatus: String, Codable, Sendable {
@@ -373,6 +379,9 @@ struct SavedState {
     var lastRefreshFinishedAt: Date?
     // An unset selection follows the supported system language.
     var language: AppLanguage? = nil
+    var repositories: [GitHubRepository] = []
+    var repositoryTotals: [RepositoryRefreshTotal] = []
+    var repositorySort: RepositorySort = .stars
 }
 
 struct AccountDraft: Identifiable {

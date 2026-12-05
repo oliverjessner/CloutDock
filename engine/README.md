@@ -1,7 +1,8 @@
 # Fetchary bridge
 
-The native app starts a fresh `node worker.cjs fetch|login|logout` process for each
-operation. The first stdin line is a JSON request:
+The native app starts a fresh `node worker.cjs` process for each `fetch`,
+`fetch_repository`, `discover_repositories`, `login` or `logout` operation.
+Account operations take this JSON request on the first stdin line:
 
 ```json
 {"account":{"id":"UUID","platform":"github","url":"https://github.com/example","useSession":false},"sessionDir":"/absolute/private/sessions"}
@@ -20,7 +21,7 @@ the same account-scoped session still belongs to the original LinkedIn host.
 Verified login-navigation blocks (403, 429 or 999) use the safe `login_blocked`
 protocol code. Native callbacks enter the main actor before updating login UI.
 
-The configured Fetchary 3.0.2 release is intended to apply response cookie updates and deletions in memory before
+Fetchary 3.0.3 applies response cookie updates and deletions in memory before
 following HTTP redirects, respecting domain, path, expiry and secure-cookie
 rules. It also honors deletions of expired cookies when the server supplies a
 placeholder value that would be invalid for a new cookie. CloutDock uses that
@@ -47,21 +48,32 @@ The result for `fetch` has these keys:
   exception details are returned.
 
 Supported platform IDs: `instagram`, `tiktok`, `linkedin`, `youtube`, `x`,
-`threads`, `twitch`, `github`, `telegram`. Full HTTPS profile/channel URLs only;
-post URLs and GitHub repository counters are intentionally rejected.
+`threads`, `twitch`, `github`, `telegram`. Account requests accept full HTTPS
+profile/channel URLs; posts and repository URLs cannot become social accounts.
+
+GitHub child repositories use `fetch_repository` with a separate request:
+
+```json
+{"repository":{"id":"REPOSITORY_UUID","accountId":"ACCOUNT_UUID","url":"https://github.com/owner/project"},"sessionDir":"/absolute/private/sessions"}
+```
+
+Its `repository_result` response includes `repositoryId`, the parent `accountId`
+and `metric: "stars"`. Star measurements use Fetchary's `extractSocialInsights`
+and remain separate from account followers and the menu-bar total.
+`discover_repositories` uses the account request to return public GitHub REST
+selection metadata; discovery counts never enter measurement history. See
+[GitHub repository tracking](../docs/GITHUB_REPOSITORIES.md).
 
 ## Lifecycle and dependency
 
-The repository root's [package.json](../package.json) selects the exact Fetchary
-version `3.0.2`. Its publication is required before the root lockfile can be
-updated and this version installed. The root [package-lock.json](../package-lock.json) records
+The repository root's [package.json](../package.json) pins the published npm
+release [Fetchary 3.0.3](https://www.npmjs.com/package/fetchary/v/3.0.3) to the exact
+version `3.0.3`. The root [package-lock.json](../package-lock.json) records
 dependency versions and integrity hashes. Install from the repository root:
 
 ```bash
-npm install
+npm ci
 ```
-
-After the dependency update is locked, use `npm ci` for reproducible installs.
 
 There is one maintained npm manifest, lockfile and dependency installation.
 Older checkouts must retire `engine/node_modules` before installing at the root;
@@ -70,7 +82,7 @@ the root. Do not install a second dependency tree inside `engine/`.
 
 Fetchary's `postinstall` downloads the matching Chrome for Testing into
 `node_modules/fetchary/.fetchary-browsers`. The root `allowScripts` approves
-Fetchary 3.0.2's browser installation step for npm versions that require explicit
+Fetchary 3.0.3's browser installation step for npm versions that require explicit
 lifecycle-script approval. The macOS build uses `npm ci --omit=dev` at the root
 and copies the root manifest, lockfile and `node_modules` alongside the workers
 in `CloutDock.app/Contents/Resources/engine`. The app also bundles Node 26+ and
@@ -127,7 +139,7 @@ are classified as timeouts instead of generic network/parser failures.
 `npm test` covers missing/zero values, subscriber selection, unknown precision,
 URL validation, authentication confirmation/cancellation, deadlines and bounded
 NDJSON. Core tests use injected Fetchary responses. The upstream integration
-tests use the installed Fetchary 3.0.2 with simulated HTTP and DNS responses to
+tests use the installed Fetchary 3.0.3 with simulated HTTP and DNS responses to
 verify response-cookie handling through the real extraction API. They skip
 explicitly when Fetchary is not installed. These tests do not contact any user's
 social accounts or establish live platform availability. The actual worker
@@ -136,8 +148,9 @@ requires Node 26+ and its pinned dependency.
 The native validator and bridge use the same URL fixtures in
 `tests/fixtures/profile-urls.json`. Host aliases, case-insensitive handles,
 tracking parameters and Telegram `/s/` preview links canonicalize to one profile.
-YouTube `/channel/` IDs retain their case. Encoded dot/slash/backslash paths,
-control characters, posts, videos, repository paths and explicit ports are rejected.
+YouTube `/channel/` IDs retain their case. Account validation rejects encoded
+dot/slash/backslash paths, control characters, posts, videos, repository paths and
+explicit ports. Child repositories have separate owner/repository URL validation.
 
 A separate opt-in browser integration check is available:
 
@@ -160,8 +173,8 @@ precision, which is preserved as `approximate: null`.
 These and the platform comparisons below were captured with Fetchary 3.0.0.
 A later live LinkedIn diagnostic using Fetchary 3.0.1 with the existing saved
 session on 2026-12-03 still reached the redirect limit. Both observations
-precede the migration to 3.0.2. Live authenticated LinkedIn extraction with
-3.0.2 remains to be verified.
+precede the current 3.0.3 dependency pin. Live authenticated LinkedIn extraction
+with 3.0.3 remains to be verified.
 
 ## Native request profiles
 

@@ -42,7 +42,7 @@ brew install --cask oliverjessner/tap/cloutdock
 
 Launch CloutDock from Applications to add its total to the menu bar. The app includes its own runtime and browser; using it does not require a separate Node installation.
 
-Build the local app with `npm run build:macos`, or create its release DMG with `npm run dist:mac`.
+Build and open the local app with `npm run build:macos`, or create its release DMG with `npm run dist:mac`.
 
 ## Understand your total
 

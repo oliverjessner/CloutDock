@@ -1,0 +1,110 @@
+{
+  "recordedAt": "2026-12-05T23:16:37.307Z",
+  "runtime": "v26.14.0",
+  "fetcharyVersion": "3.0.3",
+  "method": "Actual CloutDock worker operations and the exact one-argument public Fetchary API call",
+  "userDatabaseAccessed": false,
+  "credentialsUsed": false,
+  "savedSessionsUsed": false,
+  "historyCreated": false,
+  "repositoryMeasurements": [
+    {
+      "url": "https://github.com/oliverjessner/CloutDock",
+      "durationMs": 1013,
+      "exitCode": 0,
+      "processError": null,
+      "fetchedAt": "2026-12-05T23:16:38.316Z",
+      "metric": "stars",
+      "count": 2,
+      "approximate": false,
+      "status": "available",
+      "reason": null,
+      "source": "payload.sidebarAbout.stargazerCount",
+      "errorCode": null
+    },
+    {
+      "url": "https://github.com/oliverjessner/fetchary",
+      "durationMs": 894,
+      "exitCode": 0,
+      "processError": null,
+      "fetchedAt": "2026-12-05T23:16:39.211Z",
+      "metric": "stars",
+      "count": 7,
+      "approximate": false,
+      "status": "available",
+      "reason": null,
+      "source": "payload.sidebarAbout.stargazerCount",
+      "errorCode": null
+    },
+    {
+      "url": "https://github.com/oliverjessner/oj-designsystem",
+      "durationMs": 1001,
+      "exitCode": 0,
+      "processError": null,
+      "fetchedAt": "2026-12-05T23:16:40.211Z",
+      "metric": "stars",
+      "count": 1,
+      "approximate": false,
+      "status": "available",
+      "reason": null,
+      "source": "payload.sidebarAbout.stargazerCount",
+      "errorCode": null
+    }
+  ],
+  "directPublicAPIWithoutOptions": {
+    "testedAt": "2026-12-05T23:16:41.036Z",
+    "call": "extractSocialInsights('https://github.com/oliverjessner/CloutDock')",
+    "durationMs": 749,
+    "platform": "github",
+    "kind": "repository",
+    "stars": 2,
+    "starSource": {
+      "type": "embedded-json",
+      "field": "payload.sidebarAbout.stargazerCount",
+      "approximate": false
+    },
+    "status": "available",
+    "starUnavailableReason": null
+  },
+  "discovery": {
+    "durationMs": 712,
+    "exitCode": 0,
+    "publicRepositoryCount": 37,
+    "selectionMetadataOnly": true,
+    "providedRepositories": [
+      {
+        "githubID": "1476972742",
+        "owner": "oliverjessner",
+        "name": "CloutDock",
+        "url": "https://github.com/oliverjessner/cloutdock",
+        "stars": 2,
+        "fork": false,
+        "archived": false
+      },
+      {
+        "githubID": "1352231786",
+        "owner": "oliverjessner",
+        "name": "fetchary",
+        "url": "https://github.com/oliverjessner/fetchary",
+        "stars": 7,
+        "fork": false,
+        "archived": false
+      },
+      {
+        "githubID": "1409205468",
+        "owner": "oliverjessner",
+        "name": "oj-designsystem",
+        "url": "https://github.com/oliverjessner/oj-designsystem",
+        "stars": 1,
+        "fork": false,
+        "archived": false
+      }
+    ]
+  },
+  "comparison": {
+    "allWorkerMeasurementsAvailable": true,
+    "cloutDockWorkerMatchesDirectAPI": true,
+    "directAPIExact": true,
+    "noDiscoveryMetricFallback": true
+  }
+}

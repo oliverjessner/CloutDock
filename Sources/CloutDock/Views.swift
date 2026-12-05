@@ -5,12 +5,12 @@ import SwiftUI
 // State macro whose plugin is unavailable in the standalone Command Line Tools.
 private typealias ViewState<Value> = SwiftUI.State<Value>
 
-private let glassAccent = Color(nsColor: NSColor(name: nil) { appearance in
+let glassAccent = Color(nsColor: NSColor(name: nil) { appearance in
     appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         ? NSColor(red: 0.76, green: 0.68, blue: 0.98, alpha: 1)
         : NSColor(red: 0.41, green: 0.27, blue: 0.70, alpha: 1)
 })
-private let glassTeal = Color(nsColor: NSColor(name: nil) { appearance in
+let glassTeal = Color(nsColor: NSColor(name: nil) { appearance in
     appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         ? NSColor(red: 0.46, green: 0.81, blue: 0.73, alpha: 1)
         : NSColor(red: 0.15, green: 0.46, blue: 0.38, alpha: 1)
@@ -66,7 +66,7 @@ private struct GlassCard: ViewModifier {
 }
 
 extension View {
-    fileprivate func glassCard(radius: CGFloat = 20) -> some View { modifier(GlassCard(radius: radius)) }
+    func glassCard(radius: CGFloat = 20) -> some View { modifier(GlassCard(radius: radius)) }
 }
 
 private struct BrandMark: View {
@@ -84,7 +84,7 @@ private struct BrandMark: View {
     }
 }
 
-private struct PlatformMark: View {
+struct PlatformMark: View {
     @Environment(\.colorScheme) private var colorScheme
     let platform: SocialPlatform
     var size: CGFloat = 40
@@ -155,6 +155,7 @@ private struct TotalTrendIndicator: View {
 @MainActor
 struct DashboardView: View {
     @EnvironmentObject private var store: AppStore
+    @ViewState<AccountDraft?> private var editingAccount: AccountDraft? = nil
     var onClose: () -> Void = {}
     var onQuit: () -> Void = { NSApp.terminate(nil) }
 
@@ -162,6 +163,9 @@ struct DashboardView: View {
         Group {
             if store.showingSettings {
                 SettingsView(onClose: { store.showingSettings = false })
+            } else if let id = store.accountDetailID,
+                      let account = store.accounts.first(where: { $0.id == id }) {
+                accountDetail(account)
             } else {
                 overview
             }
@@ -169,9 +173,20 @@ struct DashboardView: View {
         .frame(minWidth: 540, minHeight: 500)
         .tint(glassAccent)
         .environment(\.locale, L10n.locale)
+        .sheet(item: $editingAccount) { value in
+            AccountEditor(initial: value).environmentObject(store)
+        }
         .alert(L10n.text("Hinweis"), isPresented: Binding(get: { store.message != nil && !store.showingSettings }, set: { if !$0 { store.message = nil } })) {
             Button(L10n.text("OK")) { store.message = nil }
         } message: { Text(store.message ?? "") }
+    }
+
+    /// Platform details share this popover and leave other account rows alone.
+    @ViewBuilder private func accountDetail(_ account: SocialAccount) -> some View {
+        switch account.platform {
+        case .github: GitHubRepositoryDetailView(account: account)
+        default: overview
+        }
     }
 
     private var overview: some View {
@@ -283,7 +298,7 @@ struct DashboardView: View {
             }.padding(.horizontal, 2)
             VStack(spacing: 0) {
                 ForEach(Array(store.accounts.enumerated()), id: \.element.id) { index, account in
-                    AccountRow(account: account)
+                    AccountRow(account: account, onEdit: { editingAccount = AccountDraft(account: account) })
                     if index < store.accounts.count - 1 { Divider().padding(.leading, 68) }
                 }
             }.glassCard(radius: 18)
@@ -334,7 +349,37 @@ private struct AccountRow: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.colorSchemeContrast) private var contrast
     let account: SocialAccount
+    var onEdit: () -> Void
     var body: some View {
+        Group {
+            if account.platform == .github {
+                Button { store.openAccountDetail(account) } label: { rowContent }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(L10n.text("Repositories anzeigen"))
+            } else {
+                rowContent
+            }
+        }
+        .contextMenu {
+            if account.platform == .github {
+                Button(L10n.text("Repositories anzeigen")) { store.openAccountDetail(account) }
+                Button(L10n.text("Repositories entdecken …")) { store.beginRepositoryDiscovery(account) }
+                    .disabled(store.isBusy || !store.canManageRepositories)
+                Button(L10n.text("Jetzt aktualisieren")) { store.requestRefresh(account: account) }
+                    .disabled(store.isBusy || !account.enabled || !store.canManageRepositories)
+                Divider()
+                Button(L10n.text("Profil auf GitHub öffnen")) { if let url = URL(string: account.url) { NSWorkspace.shared.open(url) } }
+                Button(L10n.text("Account bearbeiten"), action: onEdit).disabled(store.isBusy || store.storageIssue != nil)
+            } else {
+                if !account.isStatic, let url = URL(string: account.url) {
+                    Button(L10n.text("Profil öffnen")) { NSWorkspace.shared.open(url) }
+                }
+                Button(L10n.text("Einstellungen …")) { store.showingSettings = true }
+            }
+        }
+    }
+
+    private var rowContent: some View {
         HStack(spacing: 13) {
             PlatformMark(platform: account.platform)
             VStack(alignment: .leading, spacing: 4) {
@@ -343,7 +388,11 @@ private struct AccountRow: View {
                     if account.useSession { Image(systemName: "lock.fill").font(.system(size: 8)).foregroundStyle(.secondary).help(L10n.text("Eigene lokale Fetchary-Sitzung")).accessibilityLabel(L10n.text("Eigene lokale Fetchary-Sitzung")) }
                 }
                 Text(account.isStatic ? account.platform.name : account.displayName).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                if !account.isStatic, account.lastStatus == .loginRequired && account.enabled {
+                if account.platform == .github, store.repositoryCount(for: account.id) > 0 {
+                    Text(L10n.text("%1$lld Repositories getrackt", Int64(store.repositoryCount(for: account.id))))
+                        .font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
+                }
+                if !account.isStatic, account.platform != .github, account.lastStatus == .loginRequired && account.enabled {
                     Button(L10n.text("Anmelden …")) { store.beginLogin(account) }
                         .buttonStyle(.link).font(.system(size: 10)).disabled(store.isBusy)
                 }
@@ -377,11 +426,12 @@ private struct AccountRow: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
         .opacity(account.enabled || contrast == .increased ? 1 : 0.72)
-        .contextMenu {
-            if !account.isStatic, let url = URL(string: account.url) {
-                Button(L10n.text("Profil öffnen")) { NSWorkspace.shared.open(url) }
+        .contentShape(Rectangle())
+        .overlay(alignment: .trailing) {
+            if account.platform == .github {
+                Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(.secondary).frame(width: 8).padding(.trailing, 4).accessibilityHidden(true)
             }
-            Button(L10n.text("Einstellungen …")) { store.showingSettings = true }
         }
     }
     private func precisionText(_ sample: AudienceSample) -> String {
@@ -399,7 +449,7 @@ private struct AccountRow: View {
 }
 
 @MainActor
-private struct StorageNotice: View {
+struct StorageNotice: View {
     @EnvironmentObject private var store: AppStore
     let text: String
     var body: some View {
@@ -418,6 +468,10 @@ struct SettingsView: View {
     var onClose: () -> Void
     @ViewState<AccountDraft?> private var draft: AccountDraft? = nil
     @ViewState<SocialAccount?> private var removingAccount: SocialAccount? = nil
+
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+    }
 
     var body: some View {
         ZStack {
@@ -440,6 +494,9 @@ struct SettingsView: View {
                         storageSection
                     }.padding(.bottom, 1)
                 }.scrollIndicators(.hidden)
+                Text(L10n.text("CloutDock · Version %1$@", appVersion))
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+                    .textSelection(.enabled)
             }.padding(26)
                 .disabled(store.loginFlow != nil)
                 .accessibilityHidden(store.loginFlow != nil)

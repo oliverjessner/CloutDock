@@ -1,3 +1,12 @@
+# 0.3.0
+
+- Open the freshly built local app automatically after a successful `npm run build:macos`.
+- Discover public GitHub repositories and explicitly select projects to track under an existing GitHub account.
+- Show repository stars, exact changes, saved sorting and comparable totals in the existing popover, separately from follower totals.
+- Retain repository history when tracking is paused, recognize renames by GitHub ID and integrate repository updates into the existing refresh cycle.
+- Show the running CloutDock version in Settings.
+- Update Fetchary to 3.0.3 to extract exact repository stars from GitHub's React sidebar data.
+
 # 0.2.0
 
 - Keep npm dependencies and the lockfile in the repository root for installation, tests and app packaging.

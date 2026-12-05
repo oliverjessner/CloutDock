@@ -1,6 +1,8 @@
 'use strict';
 
 const path = require('node:path');
+const {BridgeError} = require('./bridge-error.cjs');
+const {validateRepository, canonicalRepositoryURL, discoverRepositories, RESERVED_OWNERS} = require('./github-repositories.cjs');
 
 const STATUSES = new Set(['available', 'partial', 'unavailable', 'unsupported', 'login_required', 'blocked', 'extraction_error']);
 const REASONS = new Set(['not_exposed', 'unsupported', 'identity_mismatch', 'login_required', 'blocked', 'extraction_error']);
@@ -19,13 +21,9 @@ const RESERVED = Object.freeze({
   instagram: new Set(['accounts', 'explore', 'direct', 'p', 'reel', 'reels', 'tv', 'stories', 'about', 'developer', 'legal']),
   x: new Set(['home', 'explore', 'search', 'settings', 'messages', 'notifications', 'i', 'intent', 'compose', 'login', 'logout', 'signup']),
   twitch: new Set(['directory', 'downloads', 'jobs', 'p', 'settings', 'subscriptions', 'inventory', 'wallet', 'videos', 'login', 'signup', 'search']),
-  github: new Set(['about', 'account', 'apps', 'codespaces', 'collections', 'contact', 'customer-stories', 'dashboard', 'enterprise', 'events', 'explore', 'features', 'issues', 'join', 'login', 'logout', 'marketplace', 'new', 'notifications', 'orgs', 'organizations', 'pricing', 'pulls', 'search', 'security', 'settings', 'site', 'sponsors', 'topics', 'trending']),
+  github: RESERVED_OWNERS,
   telegram: new Set(['addlist', 'addstickers', 'addemoji', 'boost', 'c', 'confirmphone', 'invoice', 'iv', 'joinchat', 'login', 'proxy', 'setlanguage', 'share', 'socks']),
 });
-
-class BridgeError extends Error {
-  constructor(code, message) { super(message); this.name = 'BridgeError'; this.code = code; }
-}
 
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -100,10 +98,14 @@ function validateAccount(value) {
 function validateRequest(value) {
   if (!isRecord(value)) throw new BridgeError('invalid_request', 'Die App-Anfrage ist ungültig.');
   const account = validateAccount(value.account);
-  if (typeof value.sessionDir !== 'string' || !path.isAbsolute(value.sessionDir) || value.sessionDir.includes('\0') || value.sessionDir.length > 4096) {
+  return { account, sessionDir: validateSessionDirectory(value.sessionDir) };
+}
+
+function validateSessionDirectory(sessionDir) {
+  if (typeof sessionDir !== 'string' || !path.isAbsolute(sessionDir) || sessionDir.includes('\0') || sessionDir.length > 4096) {
     throw new BridgeError('invalid_session_dir', 'Das lokale Sitzungsverzeichnis ist ungültig.');
   }
-  return { account, sessionDir: value.sessionDir };
+  return sessionDir;
 }
 
 function metricFor(platform) { return ['youtube', 'telegram'].includes(platform) ? 'subscribers' : 'followers'; }
@@ -114,7 +116,28 @@ function baseResult(account, now = new Date()) {
 
 /** Null stays unavailable; source metadata never implies exactness when unknown. */
 function normalizeInsight(account, result, now = new Date()) {
-  const output = baseResult(account, now);
+  const platforms = account.platform === 'x' ? ['x', 'twitter'] : [account.platform];
+  return normalizeMetric(baseResult(account, now), result, {platforms, kinds: ['profile', 'channel']});
+}
+
+function repositoryBaseResult(repository, now = new Date()) {
+  return {...baseResult({id: repository.accountId, platform: 'github'}, now), type: 'repository_result',
+    repositoryId: repository.id, metric: 'stars'};
+}
+
+function normalizeRepositoryInsight(repository, result, now = new Date()) {
+  const output = repositoryBaseResult(repository, now);
+  const data = result?.data;
+  if (data?.metrics?.stars != null && typeof data.url !== 'string') return {...output, reason: 'identity_mismatch'};
+  if (typeof data?.url === 'string') {
+    try {
+      if (canonicalRepositoryURL(data.url) !== repository.url) return {...output, reason: 'identity_mismatch'};
+    } catch { return {...output, reason: 'identity_mismatch'}; }
+  }
+  return normalizeMetric(output, result, {platforms: ['github'], kinds: ['repository']});
+}
+
+function normalizeMetric(output, result, {platforms, kinds}) {
   const data = result?.data;
   if (!isRecord(data) || !isRecord(data.metrics) || !STATUSES.has(data.status)) {
     return { ...output, status: 'extraction_error', reason: 'invalid_result' };
@@ -127,8 +150,7 @@ function normalizeInsight(account, result, now = new Date()) {
   // Access walls can leave entity identification unknown. Preserve the explicit
   // access status when no metric exists; require a matching profile for values.
   if (candidate == null && ['login_required', 'blocked', 'unsupported', 'extraction_error'].includes(data.status)) return output;
-  const expectedPlatforms = account.platform === 'x' ? ['x', 'twitter'] : [account.platform];
-  if (!expectedPlatforms.includes(data.platform) || !['profile', 'channel'].includes(data.kind)) {
+  if (!platforms.includes(data.platform) || !kinds.includes(data.kind)) {
     return { ...output, status: 'unavailable', reason: 'identity_mismatch' };
   }
   if (candidate !== null && candidate !== undefined && (!Number.isSafeInteger(candidate) || candidate < 0)) {
@@ -199,19 +221,39 @@ function abortable(promise, signal) {
   });
 }
 
-async function runOperation(operation, request, { api, signal, emit = () => {}, readAction, launchBrowser, now = () => new Date() }) {
+function extractionOptions(account, {sessionDir, signal, launchBrowser}) {
+  return {
+    mode: 'auto', consent: 'reject', timeout: 30_000, insecure: false, cacheTtlMs: 0, signal,
+    // Keep the existing public profile configuration; repositories use the
+    // same extraction lifecycle and defaults without importing account cookies.
+    ...(['instagram','threads'].includes(account.platform) ? {profileRotation: 'off'} : {}),
+    ...(launchBrowser ? {launchBrowser} : {}),
+    ...(account.useSession ? {session: `cloutdock-${account.id}`, sessionDir} : {}),
+  };
+}
+
+async function runOperation(operation, request, { api, signal, emit = () => {}, readAction, launchBrowser, now = () => new Date(), fetchImpl }) {
+  if (operation === 'fetch_repository') {
+    if (!isRecord(request)) throw new BridgeError('invalid_request', 'Die App-Anfrage ist ungültig.');
+    const repository = validateRepository(request.repository);
+    const sessionDir = validateSessionDirectory(request.sessionDir);
+    try {
+      const result = await abortable(api.extractSocialInsights(repository.url,
+        extractionOptions({platform: 'github'}, {sessionDir, signal, launchBrowser})), signal);
+      return normalizeRepositoryInsight(repository, result, now());
+    } catch (error) { return {...repositoryBaseResult(repository, now()), ...classifyError(error, signal)}; }
+  }
   const { account, sessionDir } = validateRequest(request);
   const session = `cloutdock-${account.id}`;
+  if (operation === 'discover_repositories') {
+    if (account.platform !== 'github') throw new BridgeError('invalid_repository', 'GitHub-Repositories gehören zu einem GitHub-Account.');
+    const repositories = await discoverRepositories(account, {signal, fetchImpl});
+    return {type: 'repositories', accountId: account.id, repositories};
+  }
   if (operation === 'fetch') {
     try {
-      const result = await abortable(api.extractSocialInsights(account.url, {
-        mode: 'auto', consent: 'reject', timeout: 30_000, insecure: false, cacheTtlMs: 0, signal,
-        // The pinned Fetchary 3 defaults to a device profile for public requests.
-        // Instagram and Threads expose their public counts with native defaults.
-        ...(['instagram','threads'].includes(account.platform) ? {profileRotation: 'off'} : {}),
-        ...(launchBrowser ? {launchBrowser} : {}),
-        ...(account.useSession ? {session,sessionDir} : {}),
-      }), signal);
+      const result = await abortable(api.extractSocialInsights(account.url,
+        extractionOptions(account, {sessionDir, signal, launchBrowser})), signal);
       return normalizeInsight(account,result,now());
     } catch (error) { return { ...baseResult(account,now()), ...classifyError(error,signal) }; }
   }
@@ -285,4 +327,4 @@ class JsonLineInput {
   close(){this.stream.removeListener('data',this.onData);this.stream.removeListener('end',this.onEnd);this.stream.removeListener('error',this.onError);this.stream.pause();if(this.pending){this.pending.reject(new BridgeError('cancelled','Vorgang beendet.'));this.pending=null;}}
 }
 
-module.exports={BridgeError,PLATFORM_HOSTS,validateAccount,validateRequest,normalizeInsight,metricFor,classifyError,errorMessage,abortable,runOperation,JsonLineInput};
+module.exports={BridgeError,PLATFORM_HOSTS,validateAccount,validateRequest,normalizeInsight,normalizeRepositoryInsight,metricFor,classifyError,errorMessage,abortable,runOperation,JsonLineInput};

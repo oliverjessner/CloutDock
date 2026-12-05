@@ -19,10 +19,41 @@ private struct WorkerRequest: Encodable {
     let sessionDir: String
 }
 
+private struct WorkerRepositoryRequest: Encodable {
+    struct Repository: Encodable {
+        let id: String
+        let accountId: String
+        let url: String
+    }
+    let repository: Repository
+    let sessionDir: String
+
+    init(_ repository: GitHubRepository, sessionDirectory: URL) {
+        self.repository = Repository(id: repository.id, accountId: repository.accountID, url: repository.url)
+        sessionDir = sessionDirectory.path
+    }
+}
+
+enum RepositoryDiscoveryFailure: String, LocalizedError, Sendable {
+    case rateLimited = "github_rate_limited"
+    case limitReached = "github_discovery_limit"
+    case failed = "github_discovery_failed"
+
+    var errorDescription: String? {
+        switch self {
+        case .rateLimited: return L10n.text("GitHub begrenzt die Anfragen. Bitte später erneut versuchen.")
+        case .limitReached: return L10n.text("Dieser Account hat zu viele öffentliche Repositories für die Auswahl.")
+        case .failed: return L10n.text("Repositories konnten nicht geladen werden. Bitte später erneut versuchen.")
+        }
+    }
+}
+
 struct WorkerMessage: Decodable, Sendable {
     var type: String
     var pid: Int32?
     var accountId: String?
+    var repositoryId: String?
+    var repositories: [DiscoveredRepository]?
     var count: Int?
     var metric: AudienceMetric?
     var approximate: Bool?
@@ -32,6 +63,11 @@ struct WorkerMessage: Decodable, Sendable {
     var source: String?
     var message: String?
     var code: String?
+
+    var operationFailure: Error {
+        if let code, let discovery = RepositoryDiscoveryFailure(rawValue: code) { return discovery }
+        return localizedFailure
+    }
 
     /// Worker messages are diagnostics, never display text. Only stable,
     /// allowlisted protocol codes can select a native localized explanation.
@@ -134,6 +170,49 @@ final class EngineBridge {
         )
     }
 
+    func discoverRepositories(_ account: SocialAccount, sessionDirectory: URL) async throws -> [DiscoveredRepository] {
+        guard account.platform == .github else { throw RepositoryDiscoveryFailure.failed }
+        let operation = try worker()
+        active = operation
+        defer { if active === operation { active = nil } }
+        let messages = try await operation.run(command: "discover_repositories", account: account,
+            sessionDirectory: sessionDirectory, timeout: 75, onMessage: { _ in })
+        guard let result = messages.last(where: { $0.type == "repositories" }), result.accountId == account.id,
+              let repositories = result.repositories, repositories.count <= RepositoryTracking.maximumRepositories else {
+            throw RepositoryDiscoveryFailure.failed
+        }
+        let owner = URL(string: try SocialPlatform.github.canonicalURL(account.url))?.lastPathComponent.lowercased()
+        var ids = Set<String>(), urls = Set<String>()
+        for repository in repositories {
+            guard repository.githubID != nil, RepositoryTracking.validGitHubID(repository.githubID),
+                  repository.owner.lowercased() == owner,
+                  try RepositoryTracking.canonicalURL(repository.url) == repository.url,
+                  try RepositoryTracking.canonicalURL("https://github.com/\(repository.owner)/\(repository.name)") == repository.url,
+                  repository.stars.map({ $0 >= 0 && $0 <= RepositoryTracking.maximumCount }) ?? true,
+                  ids.insert(repository.id).inserted, urls.insert(repository.url).inserted else {
+                throw RepositoryDiscoveryFailure.failed
+            }
+        }
+        return repositories
+    }
+
+    func fetch(_ repository: GitHubRepository, sessionDirectory: URL) async throws -> FetchedAudience {
+        let operation = try worker()
+        active = operation
+        defer { if active === operation { active = nil } }
+        let messages = try await operation.run(command: "fetch_repository", repository: repository,
+            sessionDirectory: sessionDirectory, timeout: 75, onMessage: { _ in })
+        guard let result = messages.last(where: { $0.type == "repository_result" }),
+              result.repositoryId == repository.id, result.accountId == repository.accountID,
+              result.metric == .stars, let status = result.status, let timestamp = result.fetchedAt,
+              let date = DisplayFormat.parseISO8601(timestamp),
+              result.count.map({ $0 >= 0 && $0 <= RepositoryTracking.maximumCount }) ?? true else {
+            throw AppFailure.message(L10n.text("Die Fetchary-Engine hat eine ungültige Antwort geliefert."))
+        }
+        return FetchedAudience(count: result.count, metric: .stars, approximate: result.approximate,
+            status: status, reason: result.reason, date: date, source: result.source)
+    }
+
     func login(_ account: SocialAccount, sessionDirectory: URL,
                onReady: @escaping @MainActor @Sendable () -> Void) async throws {
         let operation = try worker()
@@ -179,6 +258,7 @@ final class WorkerProcess: @unchecked Sendable {
     private var outputBuffer = Data()
     private var outputBytes = 0
     private var errorBytes = 0
+    private var maximumLineBytes = 65_536
     private var browserPIDs: Set<Int32> = []
     private var messages: [WorkerMessage] = []
     private var completion: CheckedContinuation<[WorkerMessage], Error>?
@@ -202,6 +282,18 @@ final class WorkerProcess: @unchecked Sendable {
              timeout: TimeInterval,
              onMessage: @escaping @MainActor @Sendable (WorkerMessage) -> Void) async throws -> [WorkerMessage] {
         let request = WorkerRequest(account: WorkerAccount(account), sessionDir: sessionDirectory.path)
+        return try await run(command: command, request: request, timeout: timeout, onMessage: onMessage)
+    }
+
+    func run(command: String, repository: GitHubRepository, sessionDirectory: URL,
+             timeout: TimeInterval,
+             onMessage: @escaping @MainActor @Sendable (WorkerMessage) -> Void) async throws -> [WorkerMessage] {
+        try await run(command: command, request: WorkerRepositoryRequest(repository, sessionDirectory: sessionDirectory),
+            timeout: timeout, onMessage: onMessage)
+    }
+
+    private func run<Request: Encodable>(command: String, request: Request, timeout: TimeInterval,
+             onMessage: @escaping @MainActor @Sendable (WorkerMessage) -> Void) async throws -> [WorkerMessage] {
         var payload = try JSONEncoder().encode(request)
         payload.append(0x0A)
         guard payload.count <= 16_384 else {
@@ -223,6 +315,9 @@ final class WorkerProcess: @unchecked Sendable {
     }
 
     private func start(command: String, payload: Data, timeout: TimeInterval) {
+        // Discovery returns one bounded repository array, unlike the small
+        // result/login messages. The overall stdout limit remains one MiB.
+        maximumLineBytes = command == "discover_repositories" ? 1_048_576 : 65_536
         let child = Process()
         let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
         child.executableURL = node
@@ -328,7 +423,7 @@ final class WorkerProcess: @unchecked Sendable {
     private func receive(_ chunk: Data) {
         guard !completed else { return }
         outputBytes += chunk.count
-        guard outputBytes <= 1_048_576, outputBuffer.count + chunk.count <= 65_536, messages.count <= 128 else {
+        guard outputBytes <= 1_048_576, outputBuffer.count + chunk.count <= maximumLineBytes, messages.count <= 128 else {
             abort(AppFailure.message(L10n.text("Die Fetchary-Antwort ist zu groß oder ungültig.")))
             return
         }
@@ -367,7 +462,7 @@ final class WorkerProcess: @unchecked Sendable {
         if let forcedError {
             finish(.failure(forcedError))
         } else if let error = messages.last(where: { $0.type == "error" }) {
-            finish(.failure(error.localizedFailure))
+            finish(.failure(error.operationFailure))
         } else if code != 0 {
             finish(.failure(AppFailure.message(L10n.text("Fetchary hat den Vorgang beendet (Code %1$lld). Der letzte Stand bleibt erhalten.", Int64(code)))))
         } else if !outputBuffer.isEmpty {

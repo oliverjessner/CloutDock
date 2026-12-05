@@ -7,7 +7,7 @@ import Foundation
 struct StatePersistence {
     static let intervals: [TimeInterval] = [1_800, 3_600, 21_600, 86_400]
     private static let applicationID = 0x434C4454 // CLDT
-    private static let databaseVersion = 2
+    private static let databaseVersion = 3
     let directory: URL
     var databaseURL: URL { directory.appendingPathComponent("cloutdock.sqlite") }
 
@@ -89,6 +89,31 @@ struct StatePersistence {
                 }
             }
         }
+        guard saved.repositories.count <= RepositoryTracking.maximumRepositories,
+              Set(saved.repositories.map { $0.id.lowercased() }).count == saved.repositories.count,
+              Set(saved.repositoryTotals.map(\.id)).count == saved.repositoryTotals.count else { throw invalidState() }
+        var repositoryURLs = Set<String>(), repositoryIDs = Set<String>()
+        for repository in saved.repositories {
+            guard UUID(uuidString: repository.id) != nil,
+                  let account = saved.accounts.first(where: { $0.id == repository.accountID }), account.platform == .github,
+                  RepositoryTracking.validGitHubID(repository.githubID), finite(repository.createdAt), finite(repository.lastAttemptAt),
+                  try RepositoryTracking.canonicalURL(repository.url) == repository.url,
+                  try RepositoryTracking.canonicalURL("https://github.com/\(repository.owner)/\(repository.name)") == repository.url,
+                  URL(string: account.url)?.lastPathComponent == repository.owner.lowercased(),
+                  repository.samples.count <= 40_000,
+                  repository.samples.allSatisfy({ $0.count >= 0 && $0.count <= RepositoryTracking.maximumCount
+                      && $0.metric == .stars && finite($0.date) }),
+                  repositoryURLs.insert(repository.accountID + ":" + repository.url).inserted else { throw invalidState() }
+            if let githubID = repository.githubID, !repositoryIDs.insert(repository.accountID + ":" + githubID).inserted { throw invalidState() }
+        }
+        var totalsPerAccount: [String: Int] = [:]
+        for total in saved.repositoryTotals {
+            guard UUID(uuidString: total.id) != nil, finite(total.completedAt), total.cohortKey.utf8.count <= 64_000,
+                  saved.accounts.contains(where: { $0.id == total.accountID && $0.platform == .github }),
+                  total.count.map({ $0 >= 0 && $0 <= 9_007_199_254_740_991_000 }) ?? true else { throw invalidState() }
+            totalsPerAccount[total.accountID, default: 0] += 1
+            guard totalsPerAccount[total.accountID, default: 0] <= 2 else { throw invalidState() }
+        }
     }
 
     private static func validate(_ attempt: FetchAttempt, accounts: [SocialAccount]) throws {
@@ -147,16 +172,21 @@ struct StatePersistence {
               try database.rows("PRAGMA quick_check(1)") == [[.text("ok")]],
               try database.rows("PRAGMA foreign_key_check").isEmpty else { throw Self.invalidState() }
         let version = try database.scalarInt("PRAGMA user_version")
-        guard version == 1 || version == Int64(Self.databaseVersion) else { throw Self.invalidState() }
-        if version == 1 {
+        guard (1...Int64(Self.databaseVersion)).contains(version) else { throw Self.invalidState() }
+        if version < Int64(Self.databaseVersion) {
             // Validate the existing app state before making the additive schema
             // upgrade. No per-account attempt identifies an earlier whole batch.
-            try Self.validate(readState(database))
+            try Self.validate(readState(database, includingRepositories: false))
+            if version >= 2 { _ = try readRefreshTotals(database) }
             try database.transaction {
                 let currentVersion = try database.scalarInt("PRAGMA user_version")
                 if currentVersion == 1 {
                     try database.execute(Self.refreshTotalsSchema)
-                    try database.execute("PRAGMA user_version = 2")
+                }
+                if currentVersion == 1 || currentVersion == 2 {
+                    try database.execute(Self.repositorySchema)
+                    try database.execute("PRAGMA user_version = 3")
+                    try Self.validate(readState(database))
                 } else if currentVersion != Int64(Self.databaseVersion) { throw Self.invalidState() }
             }
         }
@@ -165,7 +195,7 @@ struct StatePersistence {
         return database
     }
 
-    private func readState(_ database: SQLiteDatabase) throws -> SavedState {
+    private func readState(_ database: SQLiteDatabase, includingRepositories: Bool = true) throws -> SavedState {
         let settings = try database.rows("SELECT state_version, refresh_interval, show_dock_badge, last_refresh_at, language FROM settings WHERE singleton = 1")
         guard settings.count == 1 else { throw Self.invalidState() }
         let setting = settings[0]
@@ -186,6 +216,14 @@ struct StatePersistence {
                 lastAttemptAt: try row[6].optionalDate(), lastStatus: status, lastReason: try row[8].optionalText(),
                 lastAttemptProducedCount: try row[9].bool())
             saved.accounts.append(account)
+        }
+        if includingRepositories {
+            let repositorySettings = try database.rows("SELECT sort FROM repository_settings WHERE singleton = 1")
+            guard repositorySettings.count == 1,
+                  let sort = RepositorySort(rawValue: try repositorySettings[0][0].text()) else { throw Self.invalidState() }
+            saved.repositorySort = sort
+            saved.repositories = try readRepositories(database)
+            saved.repositoryTotals = try readRepositoryTotals(database)
         }
         return saved
     }
@@ -221,11 +259,89 @@ struct StatePersistence {
                        .boolean(account.lastAttemptProducedCount), .integer(Int64(index))])
             try synchronizeSamples(account, database: database)
         }
+        try writeRepositories(saved, previous: previous, database: database)
+    }
+
+    private func readRepositories(_ database: SQLiteDatabase) throws -> [GitHubRepository] {
+        let rows = try database.rows("""
+            SELECT id, account_id, github_id, owner, name, url, enabled, created_at,
+                last_attempt_at, last_status, last_reason, last_attempt_produced_count, sort_order
+            FROM tracked_repositories ORDER BY sort_order
+            """)
+        return try rows.enumerated().map { index, row in
+            guard try row[12].int() == index else { throw Self.invalidState() }
+            let statusValue = try row[9].optionalText(), id = try row[0].text()
+            let status = statusValue.flatMap(InsightStatus.init(rawValue:))
+            guard statusValue == nil || status != nil else { throw Self.invalidState() }
+            return GitHubRepository(id: id, accountID: try row[1].text(), githubID: try row[2].optionalText(),
+                owner: try row[3].text(), name: try row[4].text(), url: try row[5].text(), enabled: try row[6].bool(),
+                createdAt: try row[7].date(), samples: try readSamples(id, database: database, owner: .repository).map(\.sample),
+                lastAttemptAt: try row[8].optionalDate(), lastStatus: status, lastReason: try row[10].optionalText(),
+                lastAttemptProducedCount: try row[11].bool())
+        }
+    }
+
+    private func decodeRepositoryTotal(_ row: [SQLiteValue]) throws -> RepositoryRefreshTotal {
+        RepositoryRefreshTotal(id: try row[0].text(), accountID: try row[1].text(), completedAt: try row[2].date(),
+            cohortKey: try row[3].text(), count: try row[4].optionalInt(), approximate: try row[5].optionalBool())
+    }
+    private static let repositoryTotalColumns = "SELECT id, account_id, completed_at, cohort_key, count, approximate FROM repository_refresh_totals"
+    private func readRepositoryTotals(_ database: SQLiteDatabase) throws -> [RepositoryRefreshTotal] {
+        try database.rows(Self.repositoryTotalColumns + " ORDER BY rowid").map(decodeRepositoryTotal)
+    }
+
+    private func writeRepositories(_ saved: SavedState, previous: SavedState, database: SQLiteDatabase) throws {
+        let repositoryIDs = Set(saved.repositories.map(\.id))
+        for repository in previous.repositories where !repositoryIDs.contains(repository.id) {
+            try database.execute("DELETE FROM tracked_repositories WHERE id = ?", [.text(repository.id)])
+        }
+        try database.execute("UPDATE repository_settings SET sort = ? WHERE singleton = 1", [.text(saved.repositorySort.rawValue)])
+        for (index, repository) in saved.repositories.enumerated() {
+            if let old = previous.repositories.first(where: { $0.id == repository.id }) {
+                guard old.accountID == repository.accountID, old.createdAt == repository.createdAt,
+                      old.githubID == nil || old.githubID == repository.githubID,
+                      old.url == repository.url || old.githubID != nil && old.githubID == repository.githubID else { throw Self.invalidState() }
+            }
+            try database.execute("""
+                INSERT INTO tracked_repositories(id, account_id, github_id, owner, name, url, enabled, created_at,
+                    last_attempt_at, last_status, last_reason, last_attempt_produced_count, sort_order)
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET github_id=excluded.github_id, owner=excluded.owner, name=excluded.name,
+                    url=excluded.url, enabled=excluded.enabled, last_attempt_at=excluded.last_attempt_at,
+                    last_status=excluded.last_status, last_reason=excluded.last_reason,
+                    last_attempt_produced_count=excluded.last_attempt_produced_count, sort_order=excluded.sort_order
+                """, [.text(repository.id), .text(repository.accountID), .optionalText(repository.githubID),
+                    .text(repository.owner), .text(repository.name), .text(repository.url), .boolean(repository.enabled),
+                    .date(repository.createdAt), .date(repository.lastAttemptAt), .optionalText(repository.lastStatus?.rawValue),
+                    .optionalText(repository.lastReason), .boolean(repository.lastAttemptProducedCount), .integer(Int64(index))])
+            try synchronizeSamples(repository.samples, entityID: repository.id, owner: .repository, database: database)
+        }
+        let totalIDs = Set(saved.repositoryTotals.map(\.id))
+        for total in previous.repositoryTotals where !totalIDs.contains(total.id) {
+            try database.execute("DELETE FROM repository_refresh_totals WHERE id = ?", [.text(total.id)])
+        }
+        for total in saved.repositoryTotals {
+            let existing = try database.rows(Self.repositoryTotalColumns + " WHERE id = ?", [.text(total.id)])
+            if let row = existing.first {
+                guard try decodeRepositoryTotal(row) == total else { throw Self.invalidState() }
+            } else {
+                try database.execute("""
+                    INSERT INTO repository_refresh_totals(id, account_id, completed_at, cohort_key, count, approximate)
+                    VALUES(?, ?, ?, ?, ?, ?)
+                    """, [.text(total.id), .text(total.accountID), .date(total.completedAt), .text(total.cohortKey),
+                        total.count.map { .integer(Int64($0)) } ?? .null, .optionalBoolean(total.approximate)])
+            }
+        }
     }
 
     private typealias StoredSample = (id: Int64, sample: AudienceSample)
-    private func readSamples(_ accountID: String, database: SQLiteDatabase) throws -> [StoredSample] {
-        try database.rows("SELECT id, measured_at, count, metric, approximate, source FROM samples WHERE account_id = ? ORDER BY id", [.text(accountID)]).map { row in
+    private enum SampleOwner: Equatable {
+        case account, repository
+        var table: String { self == .account ? "samples" : "repository_samples" }
+        var column: String { self == .account ? "account_id" : "repository_id" }
+    }
+    private func readSamples(_ accountID: String, database: SQLiteDatabase, owner: SampleOwner = .account) throws -> [StoredSample] {
+        try database.rows("SELECT id, measured_at, count, metric, approximate, source FROM \(owner.table) WHERE \(owner.column) = ? ORDER BY id", [.text(accountID)]).map { row in
             guard let metric = AudienceMetric(rawValue: try row[3].text()) else { throw Self.invalidState() }
             return (try row[0].int64(), AudienceSample(date: try row[1].date(), count: try row[2].int(),
                 metric: metric, approximate: try row[4].optionalBool(), source: try row[5].optionalText()))
@@ -233,8 +349,10 @@ struct StatePersistence {
     }
 
     private func synchronizeSamples(_ account: SocialAccount, database: SQLiteDatabase) throws {
-        let stored = try readSamples(account.id, database: database)
-        let incoming = account.samples
+        try synchronizeSamples(account.samples, entityID: account.id, owner: .account, database: database)
+    }
+    private func synchronizeSamples(_ incoming: [AudienceSample], entityID: String, owner: SampleOwner, database: SQLiteDatabase) throws {
+        let stored = try readSamples(entityID, database: database, owner: owner)
         var common = 0
         while common < min(stored.count, incoming.count), stored[common].sample == incoming[common] { common += 1 }
         let start: Int
@@ -244,14 +362,14 @@ struct StatePersistence {
             start = stored.count - common
         }
         if common == 0 {
-            if !stored.isEmpty { try database.execute("DELETE FROM samples WHERE account_id = ?", [.text(account.id)]) }
+            if !stored.isEmpty { try database.execute("DELETE FROM \(owner.table) WHERE \(owner.column) = ?", [.text(entityID)]) }
         } else if common != stored.count {
-            try database.execute("DELETE FROM samples WHERE account_id = ? AND (id < ? OR id > ?)",
-                [.text(account.id), .integer(stored[start].id), .integer(stored[start + common - 1].id)])
+            try database.execute("DELETE FROM \(owner.table) WHERE \(owner.column) = ? AND (id < ? OR id > ?)",
+                [.text(entityID), .integer(stored[start].id), .integer(stored[start + common - 1].id)])
         }
         for sample in incoming.dropFirst(common) {
-            try database.execute("INSERT INTO samples(account_id, measured_at, count, metric, approximate, source) VALUES(?, ?, ?, ?, ?, ?)",
-                [.text(account.id), .date(sample.date), .integer(Int64(sample.count)), .text(sample.metric.rawValue),
+            try database.execute("INSERT INTO \(owner.table)(\(owner.column), measured_at, count, metric, approximate, source) VALUES(?, ?, ?, ?, ?, ?)",
+                [.text(entityID), .date(sample.date), .integer(Int64(sample.count)), .text(sample.metric.rawValue),
                  .optionalBoolean(sample.approximate), .optionalText(sample.source)])
         }
     }
@@ -336,9 +454,37 @@ struct StatePersistence {
         ) STRICT;
         """
 
+    private static let repositorySchema = """
+        CREATE TABLE repository_settings(
+            singleton INTEGER PRIMARY KEY CHECK(singleton=1), sort TEXT NOT NULL CHECK(sort IN ('stars','change','name'))
+        ) STRICT;
+        INSERT INTO repository_settings(singleton,sort) VALUES(1,'stars');
+        CREATE TABLE tracked_repositories(
+            id TEXT PRIMARY KEY NOT NULL, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+            github_id TEXT, owner TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL,
+            enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), created_at REAL NOT NULL, last_attempt_at REAL,
+            last_status TEXT CHECK(last_status IS NULL OR last_status IN ('available','partial','unavailable','unsupported','login_required','blocked','extraction_error')),
+            last_reason TEXT, last_attempt_produced_count INTEGER NOT NULL CHECK(last_attempt_produced_count IN (0,1)),
+            sort_order INTEGER NOT NULL CHECK(sort_order>=0), UNIQUE(account_id,url)
+        ) STRICT;
+        CREATE UNIQUE INDEX repository_github_identity ON tracked_repositories(account_id,github_id) WHERE github_id IS NOT NULL;
+        CREATE TABLE repository_samples(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, repository_id TEXT NOT NULL REFERENCES tracked_repositories(id) ON DELETE CASCADE,
+            measured_at REAL NOT NULL, count INTEGER NOT NULL CHECK(count BETWEEN 0 AND 9007199254740991),
+            metric TEXT NOT NULL CHECK(metric='stars'), approximate INTEGER CHECK(approximate IS NULL OR approximate IN (0,1)), source TEXT
+        ) STRICT;
+        CREATE INDEX repository_sample_order ON repository_samples(repository_id,id);
+        CREATE TABLE repository_refresh_totals(
+            id TEXT PRIMARY KEY NOT NULL, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+            completed_at REAL NOT NULL, cohort_key TEXT NOT NULL,
+            count INTEGER CHECK(count IS NULL OR count BETWEEN 0 AND 9007199254740991000),
+            approximate INTEGER CHECK(approximate IS NULL OR approximate IN (0,1))
+        ) STRICT;
+        """
+
     private static let schema = """
         PRAGMA application_id = 1129071700;
-        PRAGMA user_version = 2;
+        PRAGMA user_version = 3;
         CREATE TABLE settings(
             singleton INTEGER PRIMARY KEY CHECK(singleton=1), state_version INTEGER NOT NULL CHECK(state_version=1),
             refresh_interval REAL NOT NULL CHECK(refresh_interval IN (1800,3600,21600,86400)),
@@ -372,6 +518,7 @@ struct StatePersistence {
         ) STRICT;
         CREATE INDEX attempts_account_time ON fetch_attempts(account_id,attempted_at);
         \(refreshTotalsSchema)
+        \(repositorySchema)
         """
 }
 

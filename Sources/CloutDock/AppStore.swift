@@ -2,13 +2,32 @@ import AppKit
 import Combine
 import Foundation
 
+struct RepositoryDiscoveryState: Identifiable {
+    var id: String { accountID }
+    var accountID: String
+    var repositories: [DiscoveredRepository] = []
+    var initialSelectedIDs: Set<String> = []
+    var isLoading = true
+    var errorCode: String?
+    var errorDescription: String? {
+        errorCode.flatMap(RepositoryDiscoveryFailure.init(rawValue:))?.errorDescription
+    }
+}
+
 @MainActor
 final class AppStore: ObservableObject {
     @Published private(set) var accounts: [SocialAccount] = []
+    @Published private(set) var repositories: [GitHubRepository] = []
+    @Published private(set) var repositoryTotals: [RepositoryRefreshTotal] = []
+    @Published private(set) var repositorySort: RepositorySort = .stars
+    @Published private(set) var accountDetailID: String?
+    @Published private(set) var repositoryDiscovery: RepositoryDiscoveryState?
+    @Published private(set) var isDiscoveringRepositories = false
     @Published private(set) var refreshInterval: TimeInterval = 21_600
     @Published private(set) var language: AppLanguage = .system
     @Published private(set) var isRefreshing = false
     @Published private(set) var refreshingAccountID: String?
+    @Published private(set) var refreshingRepositoryID: String?
     @Published private(set) var isRemovingSession = false
     @Published private(set) var lastRefreshFinishedAt: Date?
     @Published private(set) var nextRefreshAt: Date?
@@ -24,6 +43,8 @@ final class AppStore: ObservableObject {
     private let engine = EngineBridge()
     private var refreshTask: Task<Void, Never>?
     private var loginTask: Task<Void, Never>?
+    private var discoveryTask: Task<Void, Never>?
+    private var refreshRepositoryAccountIDs = Set<String>()
     private var timer: Timer?
     private var persistenceBlocked = false
     private var shuttingDown = false
@@ -47,7 +68,7 @@ final class AppStore: ObservableObject {
 
     var enabledAccounts: [SocialAccount] { accounts.filter(\.enabled) }
     var fetchableAccounts: [SocialAccount] { enabledAccounts.filter { !$0.isStatic } }
-    var isBusy: Bool { isRefreshing || loginFlow != nil || isRemovingSession }
+    var isBusy: Bool { isRefreshing || loginFlow != nil || isRemovingSession || isDiscoveringRepositories }
     var hasRecordedCounts: Bool { enabledAccounts.contains { $0.latest != nil } }
     var total: Int? {
         let values = enabledAccounts.compactMap { $0.latest?.count }
@@ -87,6 +108,115 @@ final class AppStore: ObservableObject {
     var menuBarToolTip: String {
         persistenceBlocked ? L10n.text("CloutDock · Gespeicherte Daten nicht lesbar\nKlicken für die Übersicht") :
             menuBarSummary.toolTip + (totalTrend.map { "\n" + $0.localizedDescription + "\n" + $0.help } ?? "")
+    }
+
+    func repositories(for accountID: String, activeOnly: Bool = true) -> [GitHubRepository] {
+        repositorySort.sorted(repositories.filter { $0.accountID == accountID && (!activeOnly || $0.enabled) })
+    }
+
+    func repositoryCount(for accountID: String) -> Int { repositories(for: accountID).count }
+
+    var canManageRepositories: Bool { !persistenceBlocked && !shuttingDown }
+
+    func repositorySummary(for accountID: String) -> RepositorySummary {
+        RepositorySummary(repositories: repositories.filter { $0.accountID == accountID },
+            totals: repositoryTotals.filter { $0.accountID == accountID }, interval: refreshInterval,
+            isRefreshing: isRefreshing && refreshRepositoryAccountIDs.contains(accountID))
+    }
+
+    // Platform-specific detail navigation stays local. Opening a page never
+    // starts discovery or extraction; future platform views can use this route.
+    func openAccountDetail(_ account: SocialAccount) {
+        guard account.platform == .github, accounts.contains(where: { $0.id == account.id }) else { return }
+        accountDetailID = account.id
+    }
+
+    func closeAccountDetail() {
+        cancelRepositoryDiscovery()
+        accountDetailID = nil
+    }
+
+    func setRepositorySort(_ sort: RepositorySort) {
+        guard !persistenceBlocked, repositorySort != sort else { return }
+        let previous = repositorySort
+        repositorySort = sort
+        if !persist() { repositorySort = previous }
+    }
+
+    func beginRepositoryDiscovery(_ account: SocialAccount) {
+        guard !isBusy, !persistenceBlocked, !shuttingDown,
+              let current = accounts.first(where: { $0.id == account.id }), current.platform == .github else { return }
+        accountDetailID = current.id
+        repositoryDiscovery = RepositoryDiscoveryState(accountID: current.id)
+        isDiscoveringRepositories = true
+        discoveryTask = Task { [weak self] in
+            guard let self else { return }
+            defer { self.isDiscoveringRepositories = false; self.discoveryTask = nil }
+            do {
+                var candidates = try await self.engine.discoverRepositories(current, sessionDirectory: self.sessionDirectory)
+                guard !Task.isCancelled, !self.shuttingDown, self.repositoryDiscovery?.accountID == current.id,
+                      self.accounts.contains(where: { $0.id == current.id }) else { return }
+                let existing = self.repositories.filter { $0.accountID == current.id }
+                // A repository absent from today's public listing remains an
+                // explicit option, so saving never silently stops old tracking.
+                for repository in existing where !candidates.contains(where: {
+                    ($0.githubID != nil && $0.githubID == repository.githubID) || $0.url == repository.url
+                }) {
+                    candidates.append(DiscoveredRepository(githubID: repository.githubID, owner: repository.owner,
+                        name: repository.name, url: repository.url))
+                }
+                let selected = Set(candidates.filter { candidate in
+                    existing.contains { repository in
+                        repository.enabled && ((candidate.githubID != nil && candidate.githubID == repository.githubID)
+                            || candidate.url == repository.url)
+                    }
+                }.map(\.id))
+                self.repositoryDiscovery = RepositoryDiscoveryState(accountID: current.id,
+                    repositories: candidates, initialSelectedIDs: selected, isLoading: false)
+            } catch {
+                guard !Task.isCancelled, !self.shuttingDown, self.repositoryDiscovery?.accountID == current.id else { return }
+                self.repositoryDiscovery?.isLoading = false
+                self.repositoryDiscovery?.errorCode = (error as? RepositoryDiscoveryFailure)?.rawValue
+                    ?? RepositoryDiscoveryFailure.failed.rawValue
+            }
+        }
+    }
+
+    func cancelRepositoryDiscovery() {
+        if let discoveryTask { discoveryTask.cancel(); engine.cancel() }
+        repositoryDiscovery = nil
+    }
+
+    func saveRepositorySelection(accountID: String, selectedIDs: Set<String>) throws {
+        guard !isBusy, !persistenceBlocked, !shuttingDown,
+              let account = accounts.first(where: { $0.id == accountID }),
+              let discovery = repositoryDiscovery, discovery.accountID == accountID,
+              !discovery.isLoading, discovery.errorCode == nil else {
+            throw AppFailure.message(L10n.text("Die Repository-Auswahl konnte nicht gespeichert werden."))
+        }
+        let previous = repositories, previousTotals = repositoryTotals
+        let oldActive = Set(previous.filter { $0.accountID == accountID && $0.enabled }.map(\.id))
+        repositories = try RepositoryTracking.applyingSelection(discovered: discovery.repositories,
+            selectedIDs: selectedIDs, account: account, to: repositories)
+        let active = repositories.filter { $0.accountID == accountID && $0.enabled }
+        if oldActive != Set(active.map(\.id)) { repositoryTotals.removeAll { $0.accountID == accountID } }
+        guard persist() else {
+            repositories = previous; repositoryTotals = previousTotals
+            throw AppFailure.message(storageIssue ?? L10n.text("Die Repository-Auswahl konnte nicht gespeichert werden."))
+        }
+        repositoryDiscovery = nil
+        let firstFetch = active.filter { repository in
+            !previous.contains(where: { $0.id == repository.id && $0.enabled && $0.url == repository.url })
+        }
+        if !firstFetch.isEmpty { beginRefresh(.repositories(Set(firstFetch.map(\.id)))) }
+    }
+
+    func deactivateRepository(_ repository: GitHubRepository) {
+        guard !isBusy, !persistenceBlocked, let index = repositories.firstIndex(where: { $0.id == repository.id }) else { return }
+        let previous = repositories, previousTotals = repositoryTotals
+        repositories[index].enabled = false
+        repositoryTotals.removeAll { $0.accountID == repository.accountID }
+        if !persist() { repositories = previous; repositoryTotals = previousTotals }
     }
 
     func start() {
@@ -145,6 +275,8 @@ final class AppStore: ObservableObject {
         guard !isStatic || !label.isEmpty else { throw AppFailure.message(L10n.text("Bitte einen Namen eingeben.")) }
         guard label.count <= 80 else { throw AppFailure.message(L10n.text("Die Bezeichnung darf höchstens 80 Zeichen enthalten.")) }
         let previousAccounts = accounts
+        let previousRepositories = repositories, previousRepositoryTotals = repositoryTotals
+        var replacedAccountID: String?
         if let id = draft.editingID, let index = accounts.firstIndex(where: { $0.id == id }) {
             // An identity change starts a new account, without reusing cookies
             // or another person's recorded counts. Rename-only edits retain data.
@@ -161,6 +293,9 @@ final class AppStore: ObservableObject {
                 replacement.enabled = old.enabled
                 if let fixedCount { setStaticValue(fixedCount, on: &replacement) }
                 accounts[current] = replacement
+                repositories.removeAll { $0.accountID == old.id }
+                repositoryTotals.removeAll { $0.accountID == old.id }
+                replacedAccountID = old.id
             } else {
                 accounts[index].label = label
                 if let fixedCount { setStaticValue(fixedCount, on: &accounts[index]) }
@@ -173,8 +308,10 @@ final class AppStore: ObservableObject {
         }
         guard persist() else {
             accounts = previousAccounts
+            repositories = previousRepositories; repositoryTotals = previousRepositoryTotals
             throw AppFailure.message(storageIssue ?? L10n.text("Der Account konnte nicht gespeichert werden."))
         }
+        if accountDetailID == replacedAccountID, replacedAccountID != nil { closeAccountDetail() }
         if !isStatic { requestRefresh() }
     }
 
@@ -194,8 +331,13 @@ final class AppStore: ObservableObject {
                 // an interrupted login confirmed completion to this process.
                 if !account.isStatic { try await engine.logout(account, sessionDirectory: sessionDirectory) }
                 let previousAccounts = accounts
+                let previousRepositories = repositories, previousRepositoryTotals = repositoryTotals
                 accounts.removeAll { $0.id == account.id }
-                if !persist() { accounts = previousAccounts }
+                repositories.removeAll { $0.accountID == account.id }
+                repositoryTotals.removeAll { $0.accountID == account.id }
+                if !persist() {
+                    accounts = previousAccounts; repositories = previousRepositories; repositoryTotals = previousRepositoryTotals
+                } else if accountDetailID == account.id { closeAccountDetail() }
             } catch {
                 message = L10n.text("Der Account wurde beibehalten, weil seine lokale Anmeldung nicht entfernt werden konnte. %@", AppFailure.description(for: error))
             }
@@ -217,37 +359,100 @@ final class AppStore: ObservableObject {
         }
     }
 
-    func requestRefresh() {
+    private enum RefreshScope {
+        case global
+        case account(String)
+        case repositories(Set<String>)
+    }
+
+    func requestRefresh() { beginRefresh(.global) }
+    func requestRefresh(account: SocialAccount) { beginRefresh(.account(account.id)) }
+    func requestRefresh(repository: GitHubRepository) { beginRefresh(.repositories([repository.id])) }
+
+    private func beginRefresh(_ scope: RefreshScope) {
         guard !isBusy, !persistenceBlocked, !shuttingDown else { return }
-        let selected = fetchableAccounts
-        guard !selected.isEmpty else { return }
+        let selected: [SocialAccount], selectedRepositories: [GitHubRepository], isGlobal: Bool
+        switch scope {
+        case .global:
+            selected = fetchableAccounts
+            let parents = Set(selected.filter { $0.platform == .github }.map(\.id))
+            selectedRepositories = repositories.filter { $0.enabled && parents.contains($0.accountID) }
+            isGlobal = true
+        case .account(let id):
+            selected = accounts.filter { $0.id == id && !$0.isStatic }
+            selectedRepositories = selected.first?.platform == .github
+                ? repositories.filter { $0.accountID == id && $0.enabled } : []
+            isGlobal = false
+        case .repositories(let ids):
+            selected = []
+            let parents = Set(accounts.filter { $0.platform == .github }.map(\.id))
+            selectedRepositories = repositories.filter { ids.contains($0.id) && $0.enabled && parents.contains($0.accountID) }
+            isGlobal = false
+        }
+        guard !selected.isEmpty || !selectedRepositories.isEmpty else { return }
         isRefreshing = true
+        refreshRepositoryAccountIDs = Set(selectedRepositories.map(\.accountID))
         refreshTask = Task { [weak self] in
             guard let self else { return }
             var failedToSave = false
             var completedAccounts = 0
+            var repositoryResults: [String: FetchedAudience] = [:]
             var completeValues = self.enabledAccounts.allSatisfy { !$0.isStatic || $0.latest != nil }
             var reportedTotal = self.enabledAccounts.filter(\.isStatic).reduce(0) { $0 + ($1.latest?.count ?? 0) }
             let cohortKey = TotalTrend.cohortKey(accounts: self.accounts)
             defer {
                 self.isRefreshing = false
                 self.refreshingAccountID = nil
+                self.refreshingRepositoryID = nil
+                self.refreshRepositoryAccountIDs.removeAll()
                 self.refreshTask = nil
-                if !failedToSave, !Task.isCancelled, !self.shuttingDown, completedAccounts == selected.count {
-                    let oldFinished = self.lastRefreshFinishedAt, oldNext = self.nextRefreshAt
+                if !failedToSave, !Task.isCancelled, !self.shuttingDown,
+                   completedAccounts == selected.count, repositoryResults.count == selectedRepositories.count {
                     let finished = Date()
-                    let snapshot = RefreshTotal(completedAt: finished, cohortKey: cohortKey,
-                                                count: completeValues ? reportedTotal : nil)
-                    self.lastRefreshFinishedAt = finished
-                    self.nextRefreshAt = finished.addingTimeInterval(self.refreshInterval)
-                    if self.persist(refreshTotal: snapshot) {
-                        self.refreshTotals = Array((self.refreshTotals + [snapshot]).suffix(2))
-                    } else {
-                        self.lastRefreshFinishedAt = oldFinished
-                        self.nextRefreshAt = oldNext
+                    let oldFinished = self.lastRefreshFinishedAt, oldNext = self.nextRefreshAt
+                    let oldTotals = self.repositoryTotals
+                    var addedRepositoryTotal = false
+                    for accountID in Set(selectedRepositories.map(\.accountID)).sorted() {
+                        let active = self.repositories.filter { $0.accountID == accountID && $0.enabled }
+                        let measured = selectedRepositories.filter { $0.accountID == accountID }
+                        // A single-row update is not a measurement of siblings.
+                        // Only an entire unchanged cohort forms a new baseline.
+                        guard Set(active.map(\.id)) == Set(measured.map(\.id)) else { continue }
+                        let results = measured.compactMap { repositoryResults[$0.id] }
+                        let complete = results.allSatisfy { $0.count != nil }
+                        let count: Int? = complete ? results.reduce(0) { $0 + ($1.count ?? 0) } : nil
+                        let approximate: Bool?
+                        if !complete { approximate = nil }
+                        else if results.allSatisfy({ $0.approximate == false }) { approximate = false }
+                        else if results.contains(where: { $0.approximate == true }) { approximate = true }
+                        else { approximate = nil }
+                        let snapshot = RepositoryRefreshTotal(accountID: accountID, completedAt: finished,
+                            cohortKey: RepositoryTracking.cohortKey(repositories: active), count: count, approximate: approximate)
+                        let history = self.repositoryTotals.filter { $0.accountID == accountID }
+                        self.repositoryTotals.removeAll { $0.accountID == accountID }
+                        self.repositoryTotals.append(contentsOf: (history + [snapshot]).suffix(2))
+                        addedRepositoryTotal = true
+                    }
+                    var followerSnapshot: RefreshTotal?
+                    if isGlobal {
+                        followerSnapshot = RefreshTotal(completedAt: finished, cohortKey: cohortKey,
+                            count: completeValues ? reportedTotal : nil)
+                        self.lastRefreshFinishedAt = finished
+                        self.nextRefreshAt = finished.addingTimeInterval(self.refreshInterval)
+                    }
+                    if isGlobal || addedRepositoryTotal {
+                        if self.persist(refreshTotal: followerSnapshot) {
+                            if let followerSnapshot { self.refreshTotals = Array((self.refreshTotals + [followerSnapshot]).suffix(2)) }
+                        } else {
+                            self.repositoryTotals = oldTotals
+                            self.lastRefreshFinishedAt = oldFinished
+                            self.nextRefreshAt = oldNext
+                        }
                     }
                 }
             }
+            // Account audience and child stars share this one serial task and
+            // EngineBridge slot. A platform failure never prevents later work.
             for account in selected {
                 guard !Task.isCancelled, !self.shuttingDown else { break }
                 self.refreshingAccountID = account.id
@@ -269,8 +474,6 @@ final class AppStore: ObservableObject {
                     interval: requestedInterval, count: result.count, metric: result.metric,
                     approximate: result.approximate, status: result.status, reason: result.reason,
                     source: result.source, measuredAt: result.count == nil ? nil : result.date)
-                // The observation and account state commit together before the
-                // next account starts. Never claim an unsaved measurement.
                 guard self.persist(attempt: attempt) else {
                     if let previous { self.accounts[index] = previous }
                     failedToSave = true
@@ -279,6 +482,31 @@ final class AppStore: ObservableObject {
                 completedAccounts += 1
                 if let count = result.count { reportedTotal += count }
                 else { completeValues = false }
+            }
+            self.refreshingAccountID = nil
+            if !failedToSave {
+                for repository in selectedRepositories {
+                    guard !Task.isCancelled, !self.shuttingDown else { break }
+                    self.refreshingRepositoryID = repository.id
+                    let previous = self.repositories.first(where: { $0.id == repository.id })
+                    let result: FetchedAudience
+                    do {
+                        result = try await self.engine.fetch(repository, sessionDirectory: self.sessionDirectory)
+                        guard !Task.isCancelled, !self.shuttingDown else { break }
+                    } catch {
+                        guard !Task.isCancelled, !self.shuttingDown else { break }
+                        result = FetchedAudience(count: nil, metric: .stars, approximate: nil,
+                            status: .extractionError, reason: "engine_error", date: Date(), source: nil)
+                    }
+                    guard let index = self.repositories.firstIndex(where: { $0.id == repository.id }) else { continue }
+                    self.repositories[index].record(result, attemptedAt: Date())
+                    guard self.persist() else {
+                        if let previous { self.repositories[index] = previous }
+                        failedToSave = true
+                        break
+                    }
+                    repositoryResults[repository.id] = result
+                }
             }
         }
     }
@@ -327,6 +555,7 @@ final class AppStore: ObservableObject {
         timer?.invalidate()
         refreshTask?.cancel()
         loginTask?.cancel()
+        discoveryTask?.cancel()
         engine.cancel()
         persist()
     }
@@ -360,6 +589,9 @@ final class AppStore: ObservableObject {
             L10n.language = saved.language ?? .system
             language = saved.language ?? .system
             accounts = saved.accounts
+            repositories = saved.repositories
+            repositoryTotals = saved.repositoryTotals
+            repositorySort = saved.repositorySort
             refreshInterval = saved.refreshInterval
             legacyShowDockBadge = saved.showDockBadge
             lastRefreshFinishedAt = saved.lastRefreshFinishedAt
@@ -377,7 +609,8 @@ final class AppStore: ObservableObject {
         do {
             let saved = SavedState(accounts: accounts, refreshInterval: refreshInterval,
                                    showDockBadge: legacyShowDockBadge, lastRefreshFinishedAt: lastRefreshFinishedAt,
-                                   language: language)
+                                   language: language, repositories: repositories, repositoryTotals: repositoryTotals,
+                                   repositorySort: repositorySort)
             try persistence.save(saved, attempt: attempt, refreshTotal: refreshTotal)
             storageIssue = nil
             return true

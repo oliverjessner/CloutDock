@@ -1,6 +1,6 @@
 {
     "name": "cloutdock",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "private": true,
     "description": "Native macOS menu bar app for your social audience",
     "license": "MIT",
@@ -18,7 +18,7 @@
         "check:engine": "node --check engine/worker.cjs && node --check engine/bridge.cjs",
         "test:swift": "swift test",
         "diagnose:linkedin": "node engine/diagnose-linkedin.cjs",
-        "build:macos": "bash scripts/build-macos.sh",
+        "build:macos": "bash scripts/build-macos.sh && open dist/CloutDock.app",
         "test:scripts": "node --test scripts/test/*.test.cjs",
         "dist:mac": "bash scripts/build-macos.sh && node scripts/package-macos.cjs",
         "package:mac": "node scripts/package-macos.cjs",
@@ -28,9 +28,9 @@
         "cleanup:build-cache": "node scripts/cleanup.cjs"
     },
     "dependencies": {
-        "fetchary": "3.0.2"
+        "fetchary": "3.0.3"
     },
     "allowScripts": {
-        "fetchary@3.0.2": true
+        "fetchary@3.0.3": true
     }
 }
