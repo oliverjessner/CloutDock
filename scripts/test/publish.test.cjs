@@ -43,7 +43,7 @@ async function fixture(t, settings = {}) {
   await fsp.writeFile(path.join(root, 'package.json'), JSON.stringify({name: 'cloutdock', version: VERSION}));
   await fsp.writeFile(path.join(root, 'docs/changelog.md'), `# ${VERSION}\n\n- A tested release.\n\n# 1.2.2\n\n- Previous release.\n`);
   const state = {head: INITIAL_HEAD, pending: settings.dirty ? ' M README.md' : '', tagCommit: null, tagObject: 'd'.repeat(40), release: null,
-    calls: [], events: [], logs: [], remoteBytes: new Map(), downloads: [], ...settings};
+    calls: [], events: [], logs: [], waits: [], metadataReads: {}, metadataPhase: 'preflight', remoteBytes: new Map(), downloads: [], ...settings};
   const releaseDirectory = artifacts(root, state.artifactHead || state.head);
   const setRemote = (draft = true) => {
     state.tagCommit ||= state.head;
@@ -55,6 +55,19 @@ async function fixture(t, settings = {}) {
     }
   };
   if (settings.existingRelease) setRemote(settings.existingRelease === 'draft');
+  const afterMutation = (phase, previous) => {
+    state.metadataPhase = phase;
+    state.staleRelease = structuredClone(previous);
+    state.staleReadsRemaining = state.metadataDelays?.[phase] || 0;
+  };
+  const readRelease = () => {
+    const phase = state.metadataPhase;
+    state.metadataReads[phase] = (state.metadataReads[phase] || 0) + 1;
+    const stale = state.staleReadsRemaining > 0;
+    if (stale) state.staleReadsRemaining--;
+    state.lookupRelease = stale ? state.staleRelease : state.release;
+    return state.lookupRelease;
+  };
 
   const run = (command, args, options = {}) => {
     state.calls.push({command, args: [...args], options});
@@ -98,39 +111,51 @@ async function fixture(t, settings = {}) {
       if (args[0] === 'api') {
         const endpoint = args.find(arg => arg.startsWith('repos/'));
         if (endpoint === `repos/${REPO}/releases/tags/${TAG}`) {
+          const release = readRelease();
           if (state.tagAPIError) return failed(state.tagAPIError);
+          if (state.metadataTagErrors?.[state.metadataPhase]) return failed(state.metadataTagErrors[state.metadataPhase]);
           if (state.tagAPIBody !== undefined) return okay(state.tagAPIBody);
-          return state.release && !state.release.draft ? okay(JSON.stringify(state.release)) : failed('HTTP 404: Not Found');
+          if (state.metadataTagBodies?.[state.metadataPhase] !== undefined) return okay(state.metadataTagBodies[state.metadataPhase]);
+          return release && !release.draft ? okay(JSON.stringify(release)) : failed('HTTP 404: Not Found');
         }
         if (endpoint === `repos/${REPO}/releases?per_page=100`) {
           assert.ok(args.includes('--paginate'), 'draft lookup must include every release page');
           assert.ok(args.includes('--slurp'), 'release pages must remain separate JSON arrays');
           if (state.listAPIError) return failed(state.listAPIError);
+          if (state.metadataListErrors?.[state.metadataPhase]) return failed(state.metadataListErrors[state.metadataPhase]);
           if (state.listAPIBody !== undefined) return okay(state.listAPIBody);
-          return okay(JSON.stringify(state.listPages ? state.listPages(state.release) : [state.release ? [state.release] : []]));
+          if (state.metadataListBodies?.[state.metadataPhase] !== undefined) return okay(state.metadataListBodies[state.metadataPhase]);
+          const release = state.lookupRelease;
+          return okay(JSON.stringify(state.listPages ? state.listPages(release) : [release ? [release] : []]));
         }
       }
       if (args[0] === 'release' && args[1] === 'create') {
         assert.ok(args.includes('--draft'));
+        const previous = structuredClone(state.release);
         state.release = {tag_name: TAG, draft: true, prerelease: false, published_at: null, assets: []};
+        afterMutation('create', previous);
         return okay();
       }
       if (args[0] === 'release' && args[1] === 'upload') {
         assert.equal(args.includes('--clobber'), false, 'release assets must never be overwritten');
         const name = path.basename(args[3]), bytes = fs.readFileSync(args[3]);
+        const previous = structuredClone(state.release);
         state.remoteBytes.set(name, bytes);
         const record = assetRecord(name, bytes, state.missingDigest, state.release.draft);
         if (state.invalidUploadMetadata) record.size += 1;
         state.release.assets.push(record);
+        afterMutation(`upload:${name}`, previous);
         if (state.changedCheckoutAfterUpload) state.trackedDiff = 'source changed after an upload';
         return okay();
       }
       if (args[0] === 'release' && args[1] === 'edit') {
         assert.equal(state.release.assets.length, 3, 'all assets must be present before publishing the draft');
+        const previous = structuredClone(state.release);
         state.assetsBeforePublication = state.release.assets.map(asset => ({...asset}));
         state.release.draft = false;
         state.release.published_at = '2026-12-01T10:00:00Z';
         for (const asset of state.release.assets) asset.browser_download_url = assetURL(asset.name);
+        afterMutation('edit', previous);
         return okay();
       }
       if (args[0] === 'release' && args[1] === 'download') {
@@ -197,6 +222,7 @@ async function fixture(t, settings = {}) {
     },
   };
   const publish = overrides => publishRelease({root, platform: 'darwin', architecture: 'arm64', run,
+    wait: async delay => { state.waits.push(delay); state.events.push(`wait:${delay}`); },
     log: message => state.logs.push(message), brewModule, cleanupModule, ...overrides});
   return {root, state, publish, releaseDirectory, setRemote};
 }
@@ -417,6 +443,98 @@ test('new drafts and each upload refresh use authenticated listings when tag loo
   assert.equal(commandCalls(f.state, 'gh', ['release', 'edit']).length, 1);
   assert.ok(f.state.assetsBeforePublication.every(asset => asset.browser_download_url === assetURL(asset.name, true)), 'draft uploads use GitHub temporary untagged URLs');
   assert.ok(result.release.assets.every(asset => asset.browser_download_url === assetURL(asset.name)), 'published assets use their version-tag URLs');
+});
+
+test('a newly created draft may appear late without repeating creation or delaying preflight', async t => {
+  const f = await fixture(t, {metadataDelays: {create: 2}});
+  const result = await f.publish();
+  assert.equal(result.release.draft, false);
+  assert.equal(f.state.metadataReads.preflight, 1);
+  assert.equal(f.state.metadataReads.create, 3);
+  assert.deepEqual(f.state.waits, [1000, 2000]);
+  before(f.state, 'gh release create', 'wait:1000');
+  before(f.state, 'wait:2000', 'gh release upload');
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'create']).length, 1);
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'upload']).length, 3);
+  assert.equal(f.state.events.includes('brew:publish'), true);
+});
+
+test('a draft that never becomes visible exhausts bounded reads while preserving artifacts', async t => {
+  const f = await fixture(t, {metadataDelays: {create: Infinity}});
+  const originalArtifacts = await tree(f.releaseDirectory);
+  await assert.rejects(f.publish(), /The draft release could not be found/);
+  assert.equal(f.state.metadataReads.preflight, 1);
+  assert.equal(f.state.metadataReads.create, 5);
+  assert.deepEqual(f.state.waits, [1000, 2000, 4000, 8000]);
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'create']).length, 1);
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'upload']).length, 0);
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'edit']).length, 0);
+  assert.equal(f.state.events.includes('brew:publish'), false);
+  noCleanup(f.state);
+  assert.deepEqual(await tree(f.releaseDirectory), originalArtifacts);
+  assert.equal(f.state.events.at(-1), 'lock:release');
+});
+
+test('post-create authentication failures and malformed metadata fail immediately without retries', async t => {
+  const scenarios = [
+    {name: 'tag authentication failure', settings: {metadataTagErrors: {create: 'HTTP 403: Forbidden'}}, error: /Could not inspect GitHub release v1\.2\.3.*403/},
+    {name: 'listing request failure', settings: {metadataListErrors: {create: 'HTTP 503: Unavailable'}}, error: /Could not inspect GitHub release list.*503/},
+    {name: 'malformed tag JSON', settings: {metadataTagBodies: {create: '{'}}, error: /invalid release metadata/},
+    {name: 'malformed release listing', settings: {metadataListBodies: {create: '{}'}}, error: /invalid release-list metadata/},
+  ];
+  for (const scenario of scenarios) await t.test(scenario.name, async st => {
+    const f = await fixture(st, scenario.settings);
+    await assert.rejects(f.publish(), scenario.error);
+    assert.equal(f.state.metadataReads.create, 1);
+    assert.deepEqual(f.state.waits, []);
+    assert.equal(commandCalls(f.state, 'gh', ['release', 'create']).length, 1);
+    assert.equal(commandCalls(f.state, 'gh', ['release', 'upload']).length, 0);
+    assert.equal(commandCalls(f.state, 'gh', ['release', 'edit']).length, 0);
+    assert.equal(f.state.events.includes('brew:publish'), false);
+    noCleanup(f.state);
+    assert.ok(fs.existsSync(path.join(f.releaseDirectory, ASSET)));
+  });
+});
+
+test('stale asset lists are reread without uploading any release asset twice', async t => {
+  const names = [ASSET, 'SHA256SUMS', 'manifest.json'];
+  const f = await fixture(t, {metadataDelays: Object.fromEntries(names.map(name => [`upload:${name}`, 2]))});
+  const result = await f.publish();
+  assert.equal(result.release.draft, false);
+  assert.deepEqual(commandCalls(f.state, 'gh', ['release', 'upload']).map(call => path.basename(call.args[3])), names);
+  assert.deepEqual(f.state.waits, [1000, 2000, 1000, 2000, 1000, 2000]);
+  for (const name of names) assert.equal(f.state.metadataReads[`upload:${name}`], 3);
+  assert.equal(new Set(result.release.assets.map(asset => asset.name)).size, 3);
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'edit']).length, 1);
+  assert.equal(f.state.events.includes('brew:publish'), true);
+});
+
+test('publishing waits for the draft flag to disappear without repeating the release edit', async t => {
+  const f = await fixture(t, {metadataDelays: {edit: 2}});
+  const result = await f.publish();
+  assert.equal(result.release.draft, false);
+  assert.equal(f.state.metadataReads.edit, 3);
+  assert.deepEqual(f.state.waits, [1000, 2000]);
+  assert.equal(commandCalls(f.state, 'gh', ['release', 'edit']).length, 1);
+  before(f.state, 'gh release edit', 'wait:1000');
+  before(f.state, 'wait:2000', 'brew:publish');
+  assert.ok(result.release.assets.every(asset => asset.browser_download_url === assetURL(asset.name)));
+});
+
+test('metadata that stays stale after an upload or publication never permits Homebrew or cleanup', async t => {
+  for (const phase of [`upload:${ASSET}`, 'edit']) await t.test(phase, async st => {
+    const f = await fixture(st, {metadataDelays: {[phase]: Infinity}});
+    const originalArtifacts = await tree(f.releaseDirectory);
+    await assert.rejects(f.publish(), phase === 'edit'
+      ? /GitHub has not published the verified release/ : /The uploaded release asset could not be found/);
+    assert.equal(f.state.metadataReads[phase], 5);
+    assert.deepEqual(f.state.waits, [1000, 2000, 4000, 8000]);
+    assert.equal(commandCalls(f.state, 'gh', ['release', 'upload']).length, phase === 'edit' ? 3 : 1);
+    assert.equal(commandCalls(f.state, 'gh', ['release', 'edit']).length, phase === 'edit' ? 1 : 0);
+    assert.equal(f.state.events.includes('brew:publish'), false);
+    noCleanup(f.state);
+    assert.deepEqual(await tree(f.releaseDirectory), originalArtifacts);
+  });
 });
 
 test('an existing draft on a later page resumes by exact tag while unrelated tags are ignored', async t => {

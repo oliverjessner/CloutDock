@@ -7,6 +7,7 @@ const {createReadStream, realpathSync, existsSync} = require('node:fs');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
+const {setTimeout: delay} = require('node:timers/promises');
 const {parseArgs} = require('node:util');
 const projectDirectory = path.resolve(__dirname, '..');
 const repository = 'oliverjessner/CloutDock';
@@ -99,6 +100,18 @@ function githubRelease(plan, run) {
       || typeof release.draft !== 'boolean' || !Array.isArray(release.assets)) throw new Error('Unexpected release version, prerelease state or asset metadata.');
   return release;
 }
+async function refreshedGithubRelease(plan, run, {wait, log, failure, ready = () => true}) {
+  // GitHub can acknowledge a mutation before tag/list reads expose it. Only
+  // retry missing or stale metadata; request and validation errors still fail.
+  const delays = [1000, 2000, 4000, 8000];
+  for (let attempt = 0; ; attempt += 1) {
+    const release = githubRelease(plan, run);
+    if (release && ready(release)) return release;
+    if (attempt === delays.length) throw new Error(failure);
+    log(`Waiting for updated GitHub release metadata for ${plan.tag} (${attempt + 1}/${delays.length})...`);
+    await wait(delays[attempt]);
+  }
+}
 async function sha256(file) {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(file)) hash.update(chunk);
@@ -155,7 +168,7 @@ function printPlan(plan, checkout, log, resumeArtifacts = false) {
 
 async function publishRelease({root = projectDirectory, dryRun = false, resume = false, resumeArtifacts = false, tapDirectory,
   run = commandRunner, log = console.log, platform = process.platform, architecture = process.arch,
-  brewModule, cleanupModule} = {}) {
+  brewModule, cleanupModule, wait = delay} = {}) {
   if (resumeArtifacts && !resume) throw new Error('--resume-artifacts requires --resume.');
   const plan = await releasePlan(root, {tapDirectory});
   let checkout = inspectCheckout(plan, run);
@@ -242,16 +255,15 @@ async function publishRelease({root = projectDirectory, dryRun = false, resume =
       }
       if (!release) {
         command('gh', ['release', 'create', plan.tag, '--repo', repository, '--verify-tag', '--draft', '--title', plan.tag, '--notes-file', notes]);
-        release = githubRelease(plan, run);
+        release = await refreshedGithubRelease(plan, run, {wait, log, failure: 'The draft release could not be found.'});
       }
-      if (!release) throw new Error('The draft release could not be found.');
       for (const expected of artifacts) {
         if (!(release.assets || []).some(item => item.name === expected.name)) {
           if (!release.draft) throw new Error(`Published release is missing ${expected.name}; published assets are never changed.`);
           await verifyRecoveryState();
           command('gh', ['release', 'upload', plan.tag, expected.file, '--repo', repository]);
-          release = githubRelease(plan, run);
-          if (!release) throw new Error('The release disappeared during upload.');
+          release = await refreshedGithubRelease(plan, run, {wait, log, failure: 'The uploaded release asset could not be found.',
+            ready: current => current.assets.some(item => item.name === expected.name)});
         }
         await verifyRemoteAsset(plan, release, expected, run);
       }
@@ -259,8 +271,8 @@ async function publishRelease({root = projectDirectory, dryRun = false, resume =
         await verifyRecoveryState();
         command('gh', ['release', 'edit', plan.tag, '--repo', repository, '--draft=false', '--latest']);
       }
-      release = githubRelease(plan, run);
-      if (!release || release.draft) throw new Error('GitHub has not published the verified release.');
+      release = await refreshedGithubRelease(plan, run, {wait, log, failure: 'GitHub has not published the verified release.',
+        ready: current => !current.draft});
       for (const expected of artifacts) await verifyRemoteAsset(plan, release, expected, run);
       log(`GitHub release published: https://github.com/${repository}/releases/tag/${plan.tag}`);
       try { await brewModule.publishBrew({root: plan.root, version: plan.version, tapDirectory: plan.tapDirectory}); }
