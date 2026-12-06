@@ -3,6 +3,7 @@
 const path = require('node:path');
 const {BridgeError} = require('./bridge-error.cjs');
 const {validateRepository, canonicalRepositoryURL, discoverRepositories, RESERVED_OWNERS} = require('./github-repositories.cjs');
+const {supportsPosts, selectLatestPost, youtubeVideosURL, YOUTUBE_UPLOADS_SELECTOR} = require('./latest-post.cjs');
 
 const STATUSES = new Set(['available', 'partial', 'unavailable', 'unsupported', 'login_required', 'blocked', 'extraction_error']);
 const REASONS = new Set(['not_exposed', 'unsupported', 'identity_mismatch', 'login_required', 'blocked', 'extraction_error']);
@@ -245,6 +246,30 @@ async function runOperation(operation, request, { api, signal, emit = () => {}, 
   }
   const { account, sessionDir } = validateRequest(request);
   const session = `cloutdock-${account.id}`;
+  if (operation === 'fetch_latest_post') {
+    if (!supportsPosts(account.platform)) throw new BridgeError('unsupported_posts', 'Diese Plattform unterstützt noch keine Post-Extraktion.');
+    const youtube = account.platform === 'youtube';
+    const method = youtube ? 'extractVideos' : 'extractPosts';
+    if (typeof api?.[method] !== 'function') throw new BridgeError('engine_unavailable', 'Fetchary unterstützt diese Extraktion noch nicht.');
+    try {
+      signal?.throwIfAborted();
+      const result = await abortable(api[method](youtube ? youtubeVideosURL(account) : account.url,
+        {...extractionOptions(account, {sessionDir, signal, launchBrowser}),
+          ...(youtube ? {includeSelectors: [YOUTUBE_UPLOADS_SELECTOR]} : {})}), signal);
+      return {type: 'latest_post', accountId: account.id, post: selectLatestPost(account, result), fetchedAt: now().toISOString()};
+    } catch (error) {
+      const failure = classifyError(error, signal);
+      if (failure.reason === 'cancelled') throw new BridgeError('cancelled', 'Vorgang abgebrochen.');
+      if (failure.reason === 'timeout') throw new BridgeError('latest_post_timeout', 'Der Post-Abruf hat zu lange gedauert.');
+      if (error instanceof BridgeError) throw error;
+      if (failure.status === 'blocked') throw new BridgeError('latest_post_blocked', 'Die Plattform hat den Post-Zugriff eingeschränkt.');
+      if (failure.status === 'login_required'
+          || ['session_or_configuration_invalid', 'browser_unavailable'].includes(failure.reason)) {
+        throw new BridgeError('latest_post_failed', 'Der Post konnte nicht geladen werden.');
+      }
+      throw new BridgeError('latest_post_network', 'Der Post konnte wegen eines Verbindungsfehlers nicht geladen werden.');
+    }
+  }
   if (operation === 'discover_repositories') {
     if (account.platform !== 'github') throw new BridgeError('invalid_repository', 'GitHub-Repositories gehören zu einem GitHub-Account.');
     const repositories = await discoverRepositories(account, {signal, fetchImpl});

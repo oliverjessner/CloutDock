@@ -37,7 +37,7 @@ final class RepositoryPersistenceTests: XCTestCase {
         XCTAssertEqual(loaded.repositorySort, .name)
         XCTAssertEqual(try sql("SELECT metric,count FROM samples"), [["followers", "77"]])
         XCTAssertEqual(try sql("SELECT metric,count FROM repository_samples"), [["stars", "0"]])
-        XCTAssertEqual(try sql("PRAGMA user_version"), [["3"]])
+        XCTAssertEqual(try sql("PRAGMA user_version"), [["4"]])
     }
 
     func testDeselectionReactivationAndStableIDRenamePreserveHistoricalSampleRows() throws {
@@ -93,7 +93,7 @@ final class RepositoryPersistenceTests: XCTestCase {
         XCTAssertEqual(try sql("SELECT * FROM accounts"), accountRows)
         XCTAssertEqual(try sql("SELECT * FROM samples"), samples)
         XCTAssertEqual(try sql("SELECT * FROM settings"), settings)
-        XCTAssertEqual(try sql("PRAGMA user_version"), [["3"]])
+        XCTAssertEqual(try sql("PRAGMA user_version"), [["4"]])
     }
 
     func testFailedVersionTwoMigrationRollsBackAllAdditionsAndPreservesExistingRows() throws {
@@ -172,7 +172,7 @@ final class RepositoryPersistenceTests: XCTestCase {
     }
 
     private func retireRepositorySchema(version: Int) throws {
-        _ = try sql("DROP TABLE repository_samples; DROP TABLE tracked_repositories; DROP TABLE repository_refresh_totals; DROP TABLE repository_settings; PRAGMA user_version=\(version)")
+        _ = try sql("DROP TABLE latest_post_cache; DROP TABLE repository_samples; DROP TABLE tracked_repositories; DROP TABLE repository_refresh_totals; DROP TABLE repository_settings; PRAGMA user_version=\(version)")
     }
     @discardableResult private func sql(_ text: String) throws -> [[String?]] {
         var database: OpaquePointer?

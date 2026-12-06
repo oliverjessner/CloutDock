@@ -39,7 +39,7 @@ try {
   if (!inside(realCache, fs.realpathSync(executable))) {
     throw new Error('Chrome resolves outside the package-local browser directory.');
   }
-  for (const method of ['extractSocialInsights', 'login', 'logout']) {
+  for (const method of ['extractSocialInsights', 'extractPosts', 'extractVideos', 'login', 'logout']) {
     if (typeof engineRequire('fetchary')[method] !== 'function') {
       throw new Error(`Fetchary API is missing: ${method}`);
     }

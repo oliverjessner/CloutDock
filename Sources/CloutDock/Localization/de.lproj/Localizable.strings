@@ -283,3 +283,51 @@
 "%1$lld von %2$lld Repositories gemessen" = "%1$lld von %2$lld Repositories gemessen";
 "Die Star-Zahl konnte nicht geladen oder gelesen werden." = "Die Star-Zahl konnte nicht geladen oder gelesen werden.";
 "Stars insgesamt · %1$lld/%2$lld gemessen" = "Stars insgesamt · %1$lld/%2$lld gemessen";
+
+/* Latest available social post. */
+"+%1$lld Medien" = "+%1$lld Medien";
+"Das Laden des Posts hat zu lange gedauert. Bitte erneut versuchen." = "Das Laden des Posts hat zu lange gedauert. Bitte erneut versuchen.";
+"Den vollständigen Text findest du im Originalpost." = "Den vollständigen Text findest du im Originalpost.";
+"Der Post konnte nicht geladen werden. Bitte später erneut versuchen." = "Der Post konnte nicht geladen werden. Bitte später erneut versuchen.";
+"Der Post konnte wegen eines Netzwerkfehlers nicht geladen werden." = "Der Post konnte wegen eines Netzwerkfehlers nicht geladen werden.";
+"Die Auswahl basiert auf den gefundenen Posts und kann unvollständig sein." = "Die Auswahl basiert auf den gefundenen Posts und kann unvollständig sein.";
+"Diese Plattform unterstützt noch keine Post-Ansicht." = "Diese Plattform unterstützt noch keine Post-Ansicht.";
+"Es können nur die von der Plattform bereitgestellten Posts angezeigt werden." = "Es können nur die von der Plattform bereitgestellten Posts angezeigt werden.";
+"Gefundener Post" = "Gefundener Post";
+"Kein öffentlicher Post gefunden" = "Kein öffentlicher Post gefunden";
+"Letzter verfügbarer Post" = "Letzter verfügbarer Post";
+"Medien nicht verfügbar" = "Medien nicht verfügbar";
+"Mehr anzeigen" = "Mehr anzeigen";
+"Originalpost öffnen" = "Originalpost öffnen";
+"Post aktualisieren" = "Post aktualisieren";
+"Post anzeigen" = "Post anzeigen";
+"Post nicht verfügbar" = "Post nicht verfügbar";
+"Post wird geladen …" = "Post wird geladen …";
+"Post-Abruf wartet auf den laufenden Vorgang …" = "Post-Abruf wartet auf den laufenden Vorgang …";
+"Veröffentlichungsdatum unbekannt" = "Veröffentlichungsdatum unbekannt";
+"Video im Originalpost ansehen" = "Video im Originalpost ansehen";
+"Weniger anzeigen" = "Weniger anzeigen";
+"Zuletzt erfolgreich abgerufen: %1$@" = "Zuletzt erfolgreich abgerufen: %1$@";
+"Text nicht verfügbar" = "Text nicht verfügbar";
+"Die Plattform blockiert den Post-Abruf. Bitte später erneut versuchen." = "Die Plattform blockiert den Post-Abruf. Bitte später erneut versuchen.";
+
+/* YouTube video discovery. */
+"Video aktualisieren" = "Video aktualisieren";
+"Video anzeigen" = "Video anzeigen";
+"Video öffnen" = "Video öffnen";
+"Gefundenes Video" = "Gefundenes Video";
+"Kein Video gefunden" = "Kein Video gefunden";
+"Video nicht verfügbar" = "Video nicht verfügbar";
+"Video wird geladen …" = "Video wird geladen …";
+"Video-Abruf wartet auf den laufenden Vorgang …" = "Video-Abruf wartet auf den laufenden Vorgang …";
+"Video auf YouTube ansehen" = "Video auf YouTube ansehen";
+"Beschreibung nicht verfügbar" = "Beschreibung nicht verfügbar";
+"Die Auswahl basiert auf den gefundenen Videos und kann unvollständig sein." = "Die Auswahl basiert auf den gefundenen Videos und kann unvollständig sein.";
+"Es können nur die von der Plattform bereitgestellten Videos angezeigt werden." = "Es können nur die von der Plattform bereitgestellten Videos angezeigt werden.";
+"Das Video konnte wegen eines Netzwerkfehlers nicht geladen werden." = "Das Video konnte wegen eines Netzwerkfehlers nicht geladen werden.";
+"Das Laden des Videos hat zu lange gedauert. Bitte erneut versuchen." = "Das Laden des Videos hat zu lange gedauert. Bitte erneut versuchen.";
+"Die Plattform blockiert den Video-Abruf. Bitte später erneut versuchen." = "Die Plattform blockiert den Video-Abruf. Bitte später erneut versuchen.";
+"Das Video konnte nicht geladen werden. Bitte später erneut versuchen." = "Das Video konnte nicht geladen werden. Bitte später erneut versuchen.";
+"Diese Plattform unterstützt noch keine Video-Ansicht." = "Diese Plattform unterstützt noch keine Video-Ansicht.";
+"Keine TikTok-Posts verfügbar" = "Keine TikTok-Posts verfügbar";
+"Öffne dein TikTok-Profil, um die Beiträge direkt anzusehen." = "Öffne dein TikTok-Profil, um die Beiträge direkt anzusehen.";

@@ -19,7 +19,7 @@ enum ProfileKind: String, CaseIterable, Identifiable {
     }
 }
 
-enum SocialPlatform: String, Codable, CaseIterable, Identifiable {
+enum SocialPlatform: String, Codable, CaseIterable, Identifiable, Sendable {
     case instagram, tiktok, linkedin, youtube, x, threads, twitch, github, telegram
     case manual = "static"
 
@@ -382,6 +382,7 @@ struct SavedState {
     var repositories: [GitHubRepository] = []
     var repositoryTotals: [RepositoryRefreshTotal] = []
     var repositorySort: RepositorySort = .stars
+    var latestPosts: [CachedLatestPost] = []
 }
 
 struct AccountDraft: Identifiable {

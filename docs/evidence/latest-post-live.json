@@ -1,0 +1,80 @@
+{
+  "recordedAt": "2026-12-06T12:33:53.787Z",
+  "runtime": "v26.14.0",
+  "fetcharyVersion": "3.1.0",
+  "publicAnonymousProfilesOnly": true,
+  "userDatabaseAccessed": false,
+  "savedSessionsUsed": false,
+  "historyCreated": false,
+  "workerDeadlineOverrideMs": 55000,
+  "postOperations": [
+    {
+      "testedAt": "2026-12-06T12:34:05.652Z",
+      "platform": "threads",
+      "profileURL": "https://www.threads.com/@zuck",
+      "durationMs": 11864,
+      "exitCode": 0,
+      "processError": null,
+      "ownedBrowsersStillAlive": 0,
+      "type": "latest_post",
+      "errorCode": null,
+      "quality": "dated",
+      "fetchedAt": "2026-12-06T12:34:05.645Z",
+      "post": {
+        "id": "DgfgliqGxvH",
+        "url": "https://www.threads.com/@zuck/post/DgfgliqGxvH",
+        "platform": "threads",
+        "authorHandle": "zuck",
+        "publishedAt": "2026-12-03T16:00:31.000Z",
+        "hasText": true,
+        "textUTF16Length": 15,
+        "textTruncated": false,
+        "media": [
+          {
+            "type": "image",
+            "host": "instagram.fszg1-1.fna.fbcdn.net",
+            "hasPreviewURL": false
+          }
+        ],
+        "source": "embedded-json"
+      }
+    },
+    {
+      "testedAt": "2026-12-06T12:34:14.149Z",
+      "platform": "x",
+      "profileURL": "https://x.com/github",
+      "durationMs": 8496,
+      "exitCode": 0,
+      "processError": null,
+      "ownedBrowsersStillAlive": 0,
+      "type": "latest_post",
+      "errorCode": null,
+      "quality": "undated",
+      "fetchedAt": "2026-12-06T12:34:14.144Z",
+      "post": {
+        "id": "2122756587073028306",
+        "url": "https://x.com/github/status/2122756587073028306",
+        "platform": "x",
+        "authorHandle": "github",
+        "publishedAt": null,
+        "hasText": false,
+        "textUTF16Length": 0,
+        "textTruncated": false,
+        "media": [],
+        "source": "link"
+      }
+    }
+  ],
+  "githubRegression": {
+    "testedAt": "2026-12-06T12:34:15.137Z",
+    "durationMs": 987,
+    "exitCode": 0,
+    "ownedBrowsersStillAlive": 0,
+    "count": 2,
+    "metric": "stars",
+    "approximate": false,
+    "status": "available",
+    "reason": null,
+    "source": "payload.sidebarAbout.stargazerCount"
+  }
+}

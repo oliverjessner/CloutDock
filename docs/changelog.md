@@ -1,11 +1,17 @@
 # 0.3.0
 
-- Open the freshly built local app automatically after a successful `npm run build:macos`.
+- Open discovered YouTube channel videos through Fetchary `extractVideos`, reusing the existing detail view, cache and content-only refresh.
+- Clarify unavailable TikTok post results and offer the original profile without claiming the account has no posts.
+
+- Preview the latest available post for Instagram, TikTok, Threads, X and LinkedIn inside the existing account popover.
+- Cache one post per account for 15 minutes, preserve it through fetch failures and refresh posts only on demand.
+- Route Command-R to the visible detail, revalidate expired post caches on popover reopening and expose each account as one accessible action.
+- Expand captions based on their rendered layout and distinguish unavailable text and blocked post requests.
+- Update Fetchary to 3.1.1 for its public `extractPosts` API, richer captured post metadata and safe LinkedIn HTTP 999 diagnostics; keep GitHub repository stars and follower refreshes separate from post loading.
 - Discover public GitHub repositories and explicitly select projects to track under an existing GitHub account.
 - Show repository stars, exact changes, saved sorting and comparable totals in the existing popover, separately from follower totals.
 - Retain repository history when tracking is paused, recognize renames by GitHub ID and integrate repository updates into the existing refresh cycle.
 - Show the running CloutDock version in Settings.
-- Update Fetchary to 3.0.3 to extract exact repository stars from GitHub's React sidebar data.
 
 # 0.2.0
 

@@ -48,12 +48,43 @@ enum RepositoryDiscoveryFailure: String, LocalizedError, Sendable {
     }
 }
 
+enum LatestPostFailure: String, LocalizedError, Sendable {
+    case network = "latest_post_network"
+    case timeout = "latest_post_timeout"
+    case blocked = "latest_post_blocked"
+    case failed = "latest_post_failed"
+    case unsupported = "unsupported_posts"
+
+    var errorDescription: String? {
+        switch self {
+        case .network: return L10n.text("Der Post konnte wegen eines Netzwerkfehlers nicht geladen werden.")
+        case .timeout: return L10n.text("Das Laden des Posts hat zu lange gedauert. Bitte erneut versuchen.")
+        case .blocked: return L10n.text("Die Plattform blockiert den Post-Abruf. Bitte später erneut versuchen.")
+        case .failed: return L10n.text("Der Post konnte nicht geladen werden. Bitte später erneut versuchen.")
+        case .unsupported: return L10n.text("Diese Plattform unterstützt noch keine Post-Ansicht.")
+        }
+    }
+
+    func description(for platform: SocialPlatform) -> String? {
+        guard platform == .youtube else { return errorDescription }
+        switch self {
+        case .network: return L10n.text("Das Video konnte wegen eines Netzwerkfehlers nicht geladen werden.")
+        case .timeout: return L10n.text("Das Laden des Videos hat zu lange gedauert. Bitte erneut versuchen.")
+        case .blocked: return L10n.text("Die Plattform blockiert den Video-Abruf. Bitte später erneut versuchen.")
+        case .failed: return L10n.text("Das Video konnte nicht geladen werden. Bitte später erneut versuchen.")
+        case .unsupported: return L10n.text("Diese Plattform unterstützt noch keine Video-Ansicht.")
+        }
+    }
+}
+
 struct WorkerMessage: Decodable, Sendable {
     var type: String
     var pid: Int32?
     var accountId: String?
     var repositoryId: String?
     var repositories: [DiscoveredRepository]?
+    var post: LatestPost?
+    var includesPost: Bool
     var count: Int?
     var metric: AudienceMetric?
     var approximate: Bool?
@@ -64,7 +95,33 @@ struct WorkerMessage: Decodable, Sendable {
     var message: String?
     var code: String?
 
+    private enum CodingKeys: String, CodingKey {
+        case type, pid, accountId, repositoryId, repositories, post, count, metric, approximate, status
+        case reason, fetchedAt, source, message, code
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        type = try values.decode(String.self, forKey: .type)
+        pid = try values.decodeIfPresent(Int32.self, forKey: .pid)
+        accountId = try values.decodeIfPresent(String.self, forKey: .accountId)
+        repositoryId = try values.decodeIfPresent(String.self, forKey: .repositoryId)
+        repositories = try values.decodeIfPresent([DiscoveredRepository].self, forKey: .repositories)
+        includesPost = values.contains(.post)
+        post = try values.decodeIfPresent(LatestPost.self, forKey: .post)
+        count = try values.decodeIfPresent(Int.self, forKey: .count)
+        metric = try values.decodeIfPresent(AudienceMetric.self, forKey: .metric)
+        approximate = try values.decodeIfPresent(Bool.self, forKey: .approximate)
+        status = try values.decodeIfPresent(InsightStatus.self, forKey: .status)
+        reason = try values.decodeIfPresent(String.self, forKey: .reason)
+        fetchedAt = try values.decodeIfPresent(String.self, forKey: .fetchedAt)
+        source = try values.decodeIfPresent(String.self, forKey: .source)
+        message = try values.decodeIfPresent(String.self, forKey: .message)
+        code = try values.decodeIfPresent(String.self, forKey: .code)
+    }
+
     var operationFailure: Error {
+        if let code, let post = LatestPostFailure(rawValue: code) { return post }
         if let code, let discovery = RepositoryDiscoveryFailure(rawValue: code) { return discovery }
         return localizedFailure
     }
@@ -196,6 +253,22 @@ final class EngineBridge {
         return repositories
     }
 
+    func fetchLatestPost(_ account: SocialAccount, sessionDirectory: URL) async throws -> CachedLatestPost {
+        guard account.platform.supportsLatestPost else { throw LatestPostFailure.unsupported }
+        let operation = try worker()
+        active = operation
+        defer { if active === operation { active = nil } }
+        let messages = try await operation.run(command: "fetch_latest_post", account: account,
+            sessionDirectory: sessionDirectory, timeout: 75, onMessage: { _ in })
+        guard let result = messages.last(where: { $0.type == "latest_post" }),
+              result.accountId == account.id, result.includesPost, let timestamp = result.fetchedAt,
+              let date = DisplayFormat.parseISO8601(timestamp),
+              date.timeIntervalSince1970 >= 0,
+              date <= Date().addingTimeInterval(300) else { throw LatestPostFailure.failed }
+        let post = try result.post?.validated(for: account)
+        return CachedLatestPost(accountID: account.id, post: post, checkedAt: date)
+    }
+
     func fetch(_ repository: GitHubRepository, sessionDirectory: URL) async throws -> FetchedAudience {
         let operation = try worker()
         active = operation
@@ -315,9 +388,9 @@ final class WorkerProcess: @unchecked Sendable {
     }
 
     private func start(command: String, payload: Data, timeout: TimeInterval) {
-        // Discovery returns one bounded repository array, unlike the small
+        // Discovery and posts return bounded content, unlike the small audience
         // result/login messages. The overall stdout limit remains one MiB.
-        maximumLineBytes = command == "discover_repositories" ? 1_048_576 : 65_536
+        maximumLineBytes = ["discover_repositories", "fetch_latest_post"].contains(command) ? 1_048_576 : 65_536
         let child = Process()
         let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
         child.executableURL = node
@@ -369,7 +442,9 @@ final class WorkerProcess: @unchecked Sendable {
         }
         queue.asyncAfter(deadline: .now() + timeout) { [weak self] in
             guard let self, !self.completed else { return }
-            self.abort(AppFailure.message(L10n.text("Zeitüberschreitung. Der letzte bekannte Stand bleibt erhalten.")))
+            let error: Error = command == "fetch_latest_post" ? LatestPostFailure.timeout :
+                AppFailure.message(L10n.text("Zeitüberschreitung. Der letzte bekannte Stand bleibt erhalten."))
+            self.abort(error)
         }
     }
 

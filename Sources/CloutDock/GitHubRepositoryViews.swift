@@ -61,7 +61,7 @@ struct GitHubRepositoryDetailView: View {
                     Text(L10n.text("Stars bleiben getrennt von deinen Followern."))
                         .font(.system(size: 10)).foregroundStyle(.secondary)
                     Spacer(minLength: 10)
-                    Button { store.requestRefresh(account: account) } label: {
+                    Button { store.refreshVisibleContent() } label: {
                         Label(L10n.text("Jetzt aktualisieren"), systemImage: "arrow.clockwise")
                     }
                     .controlSize(.small)
@@ -105,7 +105,7 @@ struct GitHubRepositoryDetailView: View {
                     Text(value.total.map { (value.uncertainPrecision ? "≈ " : "") + DisplayFormat.count($0) } ?? "—")
                         .font(.system(size: 28, weight: .medium, design: .rounded)).monospacedDigit()
                         .minimumScaleFactor(0.65).lineLimit(1)
-                    RepositoryDeltaBadge(change: value.preciseChange)
+                    MeasurementDeltaBadge(change: value.preciseChange)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             Divider().frame(height: 40)
@@ -157,7 +157,7 @@ private struct RepositoryRow: View {
                 Text(repository.latest.map { ($0.approximate != false ? "≈ " : "") + DisplayFormat.count($0.count) } ?? "—")
                     .font(.system(size: 18, weight: .medium, design: .rounded)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.65)
-                RepositoryDeltaBadge(change: repository.isStale(interval: store.refreshInterval) ? nil : repository.preciseChange)
+                MeasurementDeltaBadge(change: repository.isStale(interval: store.refreshInterval) ? nil : repository.preciseChange)
             }.frame(minWidth: 75, alignment: .trailing)
         }
         .padding(13).frame(minHeight: 66)
@@ -180,7 +180,7 @@ private struct RepositoryRow: View {
     private func open() { if let url = URL(string: repository.url) { NSWorkspace.shared.open(url) } }
 }
 
-private struct RepositoryDeltaBadge: View {
+struct MeasurementDeltaBadge: View {
     let change: Int?
     private var color: Color {
         guard let change else { return .secondary }

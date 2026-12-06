@@ -1,0 +1,67 @@
+{
+  "recordedAt": "2026-12-06T14:49:41.390Z",
+  "captureDate": "2026-12-06",
+  "timestampPrecision": "The minimal live probe retained duration and capture identity, but not the exact SDK extraction timestamp. recordedAt is artifact creation time.",
+  "fetcharyVersion": "3.1.1",
+  "profileURL": "https://www.youtube.com/@oliverjessner",
+  "publicAPI": "extractVideos",
+  "publicAPICallCount": 1,
+  "method": "One anonymous public SDK extraction with the same bounded CloutDock options and the channel uploads-grid includeSelectors. SDK-owned page.content was observed unchanged to count matching DOM elements.",
+  "includeSelectors": [
+    "ytd-browse[page-subtype=\"channels\"] ytd-rich-grid-renderer, ytd-browse[page-subtype=\"channels\"] ytd-grid-renderer"
+  ],
+  "durationMs": 7709,
+  "result": {
+    "type": "videos",
+    "status": 200,
+    "captureMode": "browser",
+    "requestedUrl": "https://www.youtube.com/@oliverjessner/videos",
+    "finalUrl": "https://www.youtube.com/@oliverjessner/videos",
+    "rawVideoLinkCount": 26,
+    "sources": [
+      "a"
+    ],
+    "originalAttributes": [
+      "href"
+    ],
+    "firstVideoID": "4mwxAcGQjnI"
+  },
+  "capturedDOM": {
+    "channelBrowseCount": 1,
+    "channelBrowseSubtype": "channels",
+    "channelBrowseHidden": false,
+    "richGridCount": 1,
+    "legacyGridCount": 0,
+    "scopeMatched": true,
+    "scopeVideoAnchors": 26,
+    "totalVideoAnchors": 27,
+    "outsideScopeVideoAnchors": 1,
+    "qualification": "The outside-grid link was excluded by SDK scope; its owner was not inspected. A separate hermetic API fixture proves exclusion of an explicitly foreign recommendation."
+  },
+  "publicAPIMetadata": {
+    "perVideoAuthorProvided": false,
+    "titleProvided": false,
+    "publicationDateProvided": false,
+    "posterProvided": false
+  },
+  "normalizationReplay": {
+    "method": "The captured first SDK row and actual requested/final page identity were replayed through the final pure adapter without further network access. Selection returns the first eligible scoped candidate.",
+    "id": "4mwxAcGQjnI",
+    "url": "https://www.youtube.com/watch?v=4mwxAcGQjnI",
+    "platform": "youtube",
+    "authorHandle": "@oliverjessner",
+    "source": "link",
+    "text": null,
+    "publishedAt": null,
+    "media": [],
+    "authorProvenance": "Canonical requested channel key bound to the verified channel uploads-page capture and controlled grid scope; not an author field supplied by extractVideos."
+  },
+  "limitations": [
+    "The SDK does not guarantee chronological ordering or a complete channel history. This is a found video without a verified publication date.",
+    "No guessed thumbnail, publication timestamp, title, video stream URL or per-video author was created."
+  ],
+  "userDatabaseAccessed": false,
+  "savedSessionsUsed": false,
+  "loginInvoked": false,
+  "sourceFilesChangedByCapture": false
+}

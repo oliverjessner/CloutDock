@@ -7,7 +7,7 @@ import Foundation
 struct StatePersistence {
     static let intervals: [TimeInterval] = [1_800, 3_600, 21_600, 86_400]
     private static let applicationID = 0x434C4454 // CLDT
-    private static let databaseVersion = 3
+    private static let databaseVersion = 4
     let directory: URL
     var databaseURL: URL { directory.appendingPathComponent("cloutdock.sqlite") }
 
@@ -114,6 +114,16 @@ struct StatePersistence {
             totalsPerAccount[total.accountID, default: 0] += 1
             guard totalsPerAccount[total.accountID, default: 0] <= 2 else { throw invalidState() }
         }
+        guard saved.latestPosts.count <= saved.accounts.count,
+              Set(saved.latestPosts.map(\.accountID)).count == saved.latestPosts.count else { throw invalidState() }
+        for cached in saved.latestPosts {
+            guard finite(cached.checkedAt), let account = saved.accounts.first(where: { $0.id == cached.accountID }),
+                  account.platform.supportsLatestPost else { throw invalidState() }
+            if let post = cached.post {
+                guard try post.validated(for: account) == post,
+                      try JSONEncoder().encode(post).count <= 262_144 else { throw invalidState() }
+            }
+        }
     }
 
     private static func validate(_ attempt: FetchAttempt, accounts: [SocialAccount]) throws {
@@ -176,7 +186,7 @@ struct StatePersistence {
         if version < Int64(Self.databaseVersion) {
             // Validate the existing app state before making the additive schema
             // upgrade. No per-account attempt identifies an earlier whole batch.
-            try Self.validate(readState(database, includingRepositories: false))
+            try Self.validate(readState(database, includingRepositories: version >= 3, includingLatestPosts: false))
             if version >= 2 { _ = try readRefreshTotals(database) }
             try database.transaction {
                 let currentVersion = try database.scalarInt("PRAGMA user_version")
@@ -185,7 +195,10 @@ struct StatePersistence {
                 }
                 if currentVersion == 1 || currentVersion == 2 {
                     try database.execute(Self.repositorySchema)
-                    try database.execute("PRAGMA user_version = 3")
+                }
+                if (1...3).contains(currentVersion) {
+                    try database.execute(Self.latestPostSchema)
+                    try database.execute("PRAGMA user_version = 4")
                     try Self.validate(readState(database))
                 } else if currentVersion != Int64(Self.databaseVersion) { throw Self.invalidState() }
             }
@@ -195,7 +208,7 @@ struct StatePersistence {
         return database
     }
 
-    private func readState(_ database: SQLiteDatabase, includingRepositories: Bool = true) throws -> SavedState {
+    private func readState(_ database: SQLiteDatabase, includingRepositories: Bool = true, includingLatestPosts: Bool = true) throws -> SavedState {
         let settings = try database.rows("SELECT state_version, refresh_interval, show_dock_badge, last_refresh_at, language FROM settings WHERE singleton = 1")
         guard settings.count == 1 else { throw Self.invalidState() }
         let setting = settings[0]
@@ -224,6 +237,22 @@ struct StatePersistence {
             saved.repositorySort = sort
             saved.repositories = try readRepositories(database)
             saved.repositoryTotals = try readRepositoryTotals(database)
+        }
+        if includingLatestPosts {
+            saved.latestPosts = try database.rows("SELECT account_id, checked_at, post_json, sort_order FROM latest_post_cache ORDER BY sort_order").compactMap { row in
+                // Post caches are derived data. An invalid external payload must
+                // not make the authoritative follower/repository state unreadable.
+                // Skip the cache without deleting or repairing source rows here.
+                do {
+                    let accountID = try row[0].text(), checkedAt = try row[1].date()
+                    guard Self.finite(checkedAt), let account = saved.accounts.first(where: { $0.id == accountID }),
+                          account.platform.supportsLatestPost else { return nil }
+                    let payload = try row[2].optionalText()
+                    guard payload.map({ $0.utf8.count <= 262_144 }) ?? true else { return nil }
+                    let post = try payload.map { try JSONDecoder().decode(LatestPost.self, from: Data($0.utf8)).validated(for: account) }
+                    return CachedLatestPost(accountID: accountID, post: post, checkedAt: checkedAt)
+                } catch { return nil }
+            }
         }
         return saved
     }
@@ -260,6 +289,18 @@ struct StatePersistence {
             try synchronizeSamples(account, database: database)
         }
         try writeRepositories(saved, previous: previous, database: database)
+        let cachedIDs = Set(saved.latestPosts.map(\.accountID))
+        for old in previous.latestPosts where !cachedIDs.contains(old.accountID) {
+            try database.execute("DELETE FROM latest_post_cache WHERE account_id = ?", [.text(old.accountID)])
+        }
+        for (index, cached) in saved.latestPosts.enumerated() {
+            let payload = try cached.post.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
+            try database.execute("""
+                INSERT INTO latest_post_cache(account_id,checked_at,post_json,sort_order) VALUES(?,?,?,?)
+                ON CONFLICT(account_id) DO UPDATE SET checked_at=excluded.checked_at,
+                    post_json=excluded.post_json, sort_order=excluded.sort_order
+                """, [.text(cached.accountID), .date(cached.checkedAt), .optionalText(payload), .integer(Int64(index))])
+        }
     }
 
     private func readRepositories(_ database: SQLiteDatabase) throws -> [GitHubRepository] {
@@ -482,9 +523,17 @@ struct StatePersistence {
         ) STRICT;
         """
 
+    private static let latestPostSchema = """
+        CREATE TABLE latest_post_cache(
+            account_id TEXT PRIMARY KEY NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+            checked_at REAL NOT NULL, post_json TEXT CHECK(post_json IS NULL OR length(CAST(post_json AS BLOB))<=262144),
+            sort_order INTEGER NOT NULL CHECK(sort_order>=0)
+        ) STRICT;
+        """
+
     private static let schema = """
         PRAGMA application_id = 1129071700;
-        PRAGMA user_version = 3;
+        PRAGMA user_version = 4;
         CREATE TABLE settings(
             singleton INTEGER PRIMARY KEY CHECK(singleton=1), state_version INTEGER NOT NULL CHECK(state_version=1),
             refresh_interval REAL NOT NULL CHECK(refresh_interval IN (1800,3600,21600,86400)),
@@ -519,6 +568,7 @@ struct StatePersistence {
         CREATE INDEX attempts_account_time ON fetch_attempts(account_id,attempted_at);
         \(refreshTotalsSchema)
         \(repositorySchema)
+        \(latestPostSchema)
         """
 }
 

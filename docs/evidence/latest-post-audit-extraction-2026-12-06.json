@@ -1,0 +1,622 @@
+{
+  "recordedAt": "2026-12-06T12:59:12.949Z",
+  "runtime": "v26.13.1",
+  "fetcharyVersion": "3.1.0",
+  "engineSource": "dist/CloutDock.app/Contents/Resources/engine",
+  "method": "One direct bundled Fetchary extractPosts response per profile, returned unchanged to bundled runOperation for normalization",
+  "requestOptions": "Initial public captures used bundled CloutDock options with useSession:false. The separately recorded LinkedIn session comparison used its existing account/session options read-only.",
+  "userDatabaseAccessed": false,
+  "savedSessionsUsed": true,
+  "applicationStateChanged": false,
+  "diagnosticDeadlineMs": 60000,
+  "captures": [
+    {
+      "testedAt": "2026-12-06T12:59:22.749Z",
+      "platform": "instagram",
+      "profileURL": "https://www.instagram.com/oliverjessner",
+      "durationMs": 9798,
+      "publicAPICallCount": 1,
+      "upstream": {
+        "error": null,
+        "type": "posts",
+        "status": 200,
+        "captureMode": "browser",
+        "finalURL": "https://www.instagram.com/oliverjessner",
+        "rawFinalURL": "https://www.instagram.com/oliverjessner",
+        "consentDetected": true,
+        "rawRowCount": 12,
+        "rowsWithDate": 0,
+        "rowsWithText": 12,
+        "rowsWithMedia": 0,
+        "rows": [
+          {
+            "id": "DIlxZqqtvpT",
+            "url": "https://www.instagram.com/reel/DIlxZqqtvpT/",
+            "platform": "instagram",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": true,
+            "textUTF16Length": 122,
+            "captionContainsUSB": true,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "DPELy-1iGf-",
+            "url": "https://www.instagram.com/reel/DPELy-1iGf-/",
+            "platform": "instagram",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": true,
+            "textUTF16Length": 33,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "DRpZWMWiIjD",
+            "url": "https://www.instagram.com/reel/DRpZWMWiIjD/",
+            "platform": "instagram",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": true,
+            "textUTF16Length": 17,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "Df2Uy6zon7m",
+            "url": "https://www.instagram.com/reel/Df2Uy6zon7m/",
+            "platform": "instagram",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": true,
+            "textUTF16Length": 53,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "Dfhp_0SIwru",
+            "url": "https://www.instagram.com/reel/Dfhp_0SIwru/",
+            "platform": "instagram",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": true,
+            "textUTF16Length": 29,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "De1XOUYoFYD",
+            "url": "https://www.instagram.com/reel/De1XOUYoFYD/",
+            "platform": "instagram",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": true,
+            "textUTF16Length": 31,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "DeyxovCoAX4",
+            "url": "https://www.instagram.com/reel/DeyxovCoAX4/",
+            "platform": "instagram",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": true,
+            "textUTF16Length": 198,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "DeCHfZaMmPc",
+            "url": "https://www.instagram.com/reel/DeCHfZaMmPc/",
+            "platform": "instagram",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": true,
+            "textUTF16Length": 31,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "Dd_aiWAIyMD",
+            "url": "https://www.instagram.com/reel/Dd_aiWAIyMD/",
+            "platform": "instagram",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": true,
+            "textUTF16Length": 28,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "DdRQ8HhoQA1",
+            "url": "https://www.instagram.com/reel/DdRQ8HhoQA1/",
+            "platform": "instagram",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": true,
+            "textUTF16Length": 249,
+            "captionContainsUSB": true,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "Dc04IHqoVBw",
+            "url": "https://www.instagram.com/reel/Dc04IHqoVBw/",
+            "platform": "instagram",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": true,
+            "textUTF16Length": 80,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "DcgOSiqoak_",
+            "url": "https://www.instagram.com/reel/DcgOSiqoak_/",
+            "platform": "instagram",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": true,
+            "textUTF16Length": 11,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          }
+        ],
+        "rowsOmittedFromArtifact": 0
+      },
+      "normalization": {
+        "eligibilityCounts": {
+          "eligible": 12
+        },
+        "eligibleRowCount": 12,
+        "newestEligibleVerifiedDate": null,
+        "error": null,
+        "selectedPost": {
+          "id": "DIlxZqqtvpT",
+          "url": "https://www.instagram.com/reel/DIlxZqqtvpT/",
+          "platform": "instagram",
+          "author": "oliverjessner",
+          "publishedAt": null,
+          "verifiedDate": null,
+          "hasText": true,
+          "textUTF16Length": 122,
+          "captionContainsUSB": true,
+          "media": [],
+          "source": "embedded-json"
+        },
+        "resultType": "latest_post"
+      },
+      "attribution": "cloutdock_selected_from_available_fetchary_rows"
+    },
+    {
+      "testedAt": "2026-12-06T12:59:31.223Z",
+      "platform": "tiktok",
+      "profileURL": "https://www.tiktok.com/@oliverjessner",
+      "durationMs": 8473,
+      "publicAPICallCount": 1,
+      "upstream": {
+        "error": null,
+        "type": "posts",
+        "status": 200,
+        "captureMode": "browser",
+        "finalURL": "https://www.tiktok.com/@oliverjessner",
+        "rawFinalURL": "https://www.tiktok.com/@oliverjessner",
+        "consentDetected": true,
+        "rawRowCount": 0,
+        "rowsWithDate": 0,
+        "rowsWithText": 0,
+        "rowsWithMedia": 0,
+        "rows": [],
+        "rowsOmittedFromArtifact": 0
+      },
+      "normalization": {
+        "eligibilityCounts": {},
+        "eligibleRowCount": 0,
+        "newestEligibleVerifiedDate": null,
+        "error": null,
+        "selectedPost": null,
+        "resultType": "latest_post"
+      },
+      "attribution": "fetchary_returned_no_posts"
+    },
+    {
+      "testedAt": "2026-12-06T12:59:40.826Z",
+      "platform": "threads",
+      "profileURL": "https://www.threads.com/@oliverjessner",
+      "durationMs": 9603,
+      "publicAPICallCount": 1,
+      "upstream": {
+        "error": null,
+        "type": "posts",
+        "status": 200,
+        "captureMode": "browser",
+        "finalURL": "https://www.threads.com/@oliverjessner",
+        "rawFinalURL": "https://www.threads.com/@oliverjessner",
+        "consentDetected": true,
+        "rawRowCount": 5,
+        "rowsWithDate": 4,
+        "rowsWithText": 4,
+        "rowsWithMedia": 0,
+        "rows": [
+          {
+            "id": "DcLO2mvjKqD",
+            "url": "https://www.threads.com/@oliverjessner/post/DcLO2mvjKqD",
+            "platform": "threads",
+            "author": "oliverjessner",
+            "publishedAt": "2026-08-18T08:55:10.000Z",
+            "verifiedDate": "2026-08-18T08:55:10.000Z",
+            "hasText": true,
+            "textUTF16Length": 300,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "Dgm2yShCIEG",
+            "url": "https://www.threads.com/@oliverjessner/post/Dgm2yShCIEG",
+            "platform": "threads",
+            "author": "oliverjessner",
+            "publishedAt": "2026-12-06T12:29:10.000Z",
+            "verifiedDate": "2026-12-06T12:29:10.000Z",
+            "hasText": true,
+            "textUTF16Length": 252,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "Dgkx0Z2iASE",
+            "url": "https://www.threads.com/@oliverjessner/post/Dgkx0Z2iASE",
+            "platform": "threads",
+            "author": "oliverjessner",
+            "publishedAt": "2026-12-05T17:07:17.000Z",
+            "verifiedDate": "2026-12-05T17:07:17.000Z",
+            "hasText": true,
+            "textUTF16Length": 259,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "DgkuLDGCKNb",
+            "url": "https://www.threads.com/@oliverjessner/post/DgkuLDGCKNb",
+            "platform": "threads",
+            "author": "oliverjessner",
+            "publishedAt": "2026-12-05T16:35:26.000Z",
+            "verifiedDate": "2026-12-05T16:35:26.000Z",
+            "hasText": true,
+            "textUTF16Length": 289,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "embedded-json",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "DcLO24KjO1-",
+            "url": "https://www.threads.com/@oliverjessner/post/DcLO24KjO1-",
+            "platform": "threads",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": false,
+            "textUTF16Length": 0,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "link",
+            "eligibility": "eligible"
+          }
+        ],
+        "rowsOmittedFromArtifact": 0
+      },
+      "normalization": {
+        "eligibilityCounts": {
+          "eligible": 5
+        },
+        "eligibleRowCount": 5,
+        "newestEligibleVerifiedDate": "2026-12-06T12:29:10.000Z",
+        "error": null,
+        "selectedPost": {
+          "id": "Dgm2yShCIEG",
+          "url": "https://www.threads.com/@oliverjessner/post/Dgm2yShCIEG",
+          "platform": "threads",
+          "author": "oliverjessner",
+          "publishedAt": "2026-12-06T12:29:10.000Z",
+          "verifiedDate": "2026-12-06T12:29:10.000Z",
+          "hasText": true,
+          "textUTF16Length": 252,
+          "captionContainsUSB": false,
+          "media": [],
+          "source": "embedded-json"
+        },
+        "resultType": "latest_post"
+      },
+      "attribution": "cloutdock_selected_from_available_fetchary_rows"
+    },
+    {
+      "testedAt": "2026-12-06T12:59:48.743Z",
+      "platform": "x",
+      "profileURL": "https://x.com/oliverjessner",
+      "durationMs": 7917,
+      "publicAPICallCount": 1,
+      "upstream": {
+        "error": null,
+        "type": "posts",
+        "status": 200,
+        "captureMode": "browser",
+        "finalURL": "https://x.com/oliverjessner",
+        "rawFinalURL": "https://x.com/oliverjessner",
+        "consentDetected": true,
+        "rawRowCount": 5,
+        "rowsWithDate": 0,
+        "rowsWithText": 0,
+        "rowsWithMedia": 0,
+        "rows": [
+          {
+            "id": "2120123423468708221",
+            "url": "https://x.com/oliverjessner/status/2120123423468708221",
+            "platform": "x",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": false,
+            "textUTF16Length": 0,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "link",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "2129554128279900602",
+            "url": "https://x.com/oliverjessner/status/2129554128279900602",
+            "platform": "x",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": false,
+            "textUTF16Length": 0,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "link",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "2129261327239528746",
+            "url": "https://x.com/oliverjessner/status/2129261327239528746",
+            "platform": "x",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": false,
+            "textUTF16Length": 0,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "link",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "2129257487144562894",
+            "url": "https://x.com/oliverjessner/status/2129257487144562894",
+            "platform": "x",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": false,
+            "textUTF16Length": 0,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "link",
+            "eligibility": "eligible"
+          },
+          {
+            "id": "2128874468596400197",
+            "url": "https://x.com/oliverjessner/status/2128874468596400197",
+            "platform": "x",
+            "author": "oliverjessner",
+            "publishedAt": null,
+            "verifiedDate": null,
+            "hasText": false,
+            "textUTF16Length": 0,
+            "captionContainsUSB": false,
+            "media": [],
+            "source": "link",
+            "eligibility": "eligible"
+          }
+        ],
+        "rowsOmittedFromArtifact": 0
+      },
+      "normalization": {
+        "eligibilityCounts": {
+          "eligible": 5
+        },
+        "eligibleRowCount": 5,
+        "newestEligibleVerifiedDate": null,
+        "error": null,
+        "selectedPost": {
+          "id": "2120123423468708221",
+          "url": "https://x.com/oliverjessner/status/2120123423468708221",
+          "platform": "x",
+          "author": "oliverjessner",
+          "publishedAt": null,
+          "verifiedDate": null,
+          "hasText": false,
+          "textUTF16Length": 0,
+          "captionContainsUSB": false,
+          "media": [],
+          "source": "link"
+        },
+        "resultType": "latest_post"
+      },
+      "attribution": "cloutdock_selected_from_available_fetchary_rows"
+    },
+    {
+      "testedAt": "2026-12-06T13:00:36.709Z",
+      "platform": "linkedin",
+      "profileURL": "https://www.linkedin.com/in/oliverjessner",
+      "useSession": false,
+      "durationMs": 739,
+      "publicAPICallCount": 1,
+      "upstream": {
+        "error": {
+          "name": "FetcharyFetchError",
+          "phase": null,
+          "status": 999,
+          "classification": {
+            "status": "blocked",
+            "reason": "blocked"
+          }
+        },
+        "type": null,
+        "status": null,
+        "captureMode": null,
+        "finalURL": null,
+        "rawFinalURL": null,
+        "consentDetected": null,
+        "rawRowCount": 0,
+        "rowsWithDate": 0,
+        "rowsWithText": 0,
+        "rowsWithMedia": 0,
+        "rows": [],
+        "rowsOmittedFromArtifact": 0
+      },
+      "normalization": {
+        "eligibilityCounts": {},
+        "eligibleRowCount": 0,
+        "error": {
+          "code": "latest_post_failed",
+          "name": "BridgeError"
+        },
+        "selectedPost": null,
+        "resultType": null
+      },
+      "attribution": "upstream_extraction_error",
+      "comparisonScope": "Anonymous public baseline only; the app account has saved-session mode and this diagnostic did not read it"
+    }
+  ],
+  "instagramDefaultOptionsDifferential": {
+    "testedAt": "2026-12-06T13:03:26.956Z",
+    "method": "Exact direct bundled api.extractPosts(profileUrl) call with one argument and no CloutDock options",
+    "profileURL": "https://www.instagram.com/oliverjessner",
+    "error": [
+      {
+        "name": "FetcharyBrowserError",
+        "phase": "resource"
+      }
+    ],
+    "durationMs": 8374
+  },
+  "linkedInConfiguredSessionAudit": {
+    "testedAt": "2026-12-06T13:04:42.455Z",
+    "method": "Read-only bundled Fetchary extractPosts using the same existing LinkedIn account/session configuration; one response returned unchanged through bundled runOperation",
+    "profileURL": "https://www.linkedin.com/in/oliverjessner",
+    "useSession": true,
+    "sessionValuesInspected": false,
+    "loginInvoked": false,
+    "sessionPersistenceAPIInvoked": false,
+    "persistSessionOption": "Not part of Fetchary3.1API; extractPosts loads session jar without saving it",
+    "upstreamError": {
+      "chain": [
+        {
+          "name": "FetcharyFetchError"
+        }
+      ],
+      "classification": {
+        "status": "extraction_error",
+        "reason": "network_or_parser_error"
+      }
+    },
+    "applicationError": {
+      "code": "latest_post_network",
+      "name": "BridgeError"
+    },
+    "http": {
+      "responses": [
+        {
+          "route": "profile",
+          "status": 302,
+          "sessionCookieSent": true,
+          "redirectTo": "profile"
+        },
+        {
+          "route": "profile",
+          "status": 999,
+          "sessionCookieSent": false
+        }
+      ],
+      "truncated": false
+    },
+    "durationMs": 434,
+    "publicAPICallCount": 1,
+    "sessionSnapshotBefore": {
+      "size": 7691,
+      "mode": 384,
+      "mtimeMs": 1796374979589.272
+    },
+    "sessionSnapshotAfter": {
+      "size": 7691,
+      "mode": 384,
+      "mtimeMs": 1796374979589.272
+    },
+    "sessionSnapshotUnchanged": true,
+    "rawRowCount": null,
+    "captureStatus": null,
+    "captureMode": null,
+    "selectedPost": null,
+    "resultType": null,
+    "sessionSnapshotVerification": {
+      "algorithm": "SHA-256",
+      "contentHashesEqual": true,
+      "sizeEqual": true,
+      "permissionsEqual": true,
+      "modificationTimeEqual": true,
+      "note": "Only equality results are persisted; credential-file bytes and content digests are omitted."
+    },
+    "upstreamSanitizationFinding": {
+      "observedHTTPStatus": 999,
+      "sanitizedErrorStatus": null,
+      "sourceFile": "fetchary/src/capture/cookie-errors.js",
+      "sourceRule": "sanitizeCookieError only preserves integer status values from 100 through 599.",
+      "effect": "Authenticated HTTP999 loses its status before CloutDock classification; the app therefore receives a generic FetcharyFetchError and selects latest_post_network.",
+      "supportedConclusion": "The configured-session request is blocked upstream. This capture does not establish whether the saved login is expired or another LinkedIn access rule caused the block."
+    }
+  },
+  "savedSessionScope": "Only the explicitly authorized LinkedIn configured-session comparison. Initial five-profile captures and Instagram default-options comparison used no saved sessions."
+}

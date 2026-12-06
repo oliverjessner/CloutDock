@@ -21,7 +21,7 @@ the same account-scoped session still belongs to the original LinkedIn host.
 Verified login-navigation blocks (403, 429 or 999) use the safe `login_blocked`
 protocol code. Native callbacks enter the main actor before updating login UI.
 
-Fetchary 3.0.3 applies response cookie updates and deletions in memory before
+Fetchary 3.1.1 applies response cookie updates and deletions in memory before
 following HTTP redirects, respecting domain, path, expiry and secure-cookie
 rules. It also honors deletions of expired cookies when the server supplies a
 placeholder value that would be invalid for a new cookie. CloutDock uses that
@@ -64,11 +64,25 @@ and remain separate from account followers and the menu-bar total.
 selection metadata; discovery counts never enter measurement history. See
 [GitHub repository tracking](../docs/GITHUB_REPOSITORIES.md).
 
+`fetch_latest_post` accepts the same account/session request for Instagram,
+TikTok, Threads, X, LinkedIn and YouTube. Its `latest_post` response contains a validated,
+normalized `post` or an explicit null after a successful empty extraction.
+Social posts use `extractPosts`; YouTube uses one `extractVideos` call on the
+validated channel upload grid, with exact capture provenance and canonical
+watch-URL validation. The video API supplies links rather than guaranteed
+titles, publication dates or thumbnails. The adapter verifies ownership, deduplicates results and
+selects the newest valid date, or the first eligible undated post. Post errors
+use stable `latest_post_network`, `latest_post_timeout`, `latest_post_blocked`,
+`latest_post_failed` and `unsupported_posts` codes. Authenticated LinkedIn
+HTTP 999 is retained by Fetchary and reported as a block, without exposing
+session details. Native caching and lazy navigation never add
+post requests to a follower-refresh batch. See [latest post](../docs/LATEST_POST.md).
+
 ## Lifecycle and dependency
 
 The repository root's [package.json](../package.json) pins the published npm
-release [Fetchary 3.0.3](https://www.npmjs.com/package/fetchary/v/3.0.3) to the exact
-version `3.0.3`. The root [package-lock.json](../package-lock.json) records
+release [Fetchary 3.1.1](https://www.npmjs.com/package/fetchary/v/3.1.1) to the exact
+version `3.1.1`. The root [package-lock.json](../package-lock.json) records
 dependency versions and integrity hashes. Install from the repository root:
 
 ```bash
@@ -82,7 +96,7 @@ the root. Do not install a second dependency tree inside `engine/`.
 
 Fetchary's `postinstall` downloads the matching Chrome for Testing into
 `node_modules/fetchary/.fetchary-browsers`. The root `allowScripts` approves
-Fetchary 3.0.3's browser installation step for npm versions that require explicit
+Fetchary 3.1.1's browser installation step for npm versions that require explicit
 lifecycle-script approval. The macOS build uses `npm ci --omit=dev` at the root
 and copies the root manifest, lockfile and `node_modules` alongside the workers
 in `CloutDock.app/Contents/Resources/engine`. The app also bundles Node 26+ and
@@ -139,7 +153,7 @@ are classified as timeouts instead of generic network/parser failures.
 `npm test` covers missing/zero values, subscriber selection, unknown precision,
 URL validation, authentication confirmation/cancellation, deadlines and bounded
 NDJSON. Core tests use injected Fetchary responses. The upstream integration
-tests use the installed Fetchary 3.0.3 with simulated HTTP and DNS responses to
+tests use the installed Fetchary 3.1.1 with simulated HTTP and DNS responses to
 verify response-cookie handling through the real extraction API. They skip
 explicitly when Fetchary is not installed. These tests do not contact any user's
 social accounts or establish live platform availability. The actual worker
@@ -173,8 +187,10 @@ precision, which is preserved as `approximate: null`.
 These and the platform comparisons below were captured with Fetchary 3.0.0.
 A later live LinkedIn diagnostic using Fetchary 3.0.1 with the existing saved
 session on 2026-12-03 still reached the redirect limit. Both observations
-precede the current 3.0.3 dependency pin. Live authenticated LinkedIn extraction
-with 3.0.3 remains to be verified.
+precede the current 3.1.1 dependency pin. The [3.1.1 post retest](../docs/evidence/latest-post-fetchary-3.1.1.json)
+with the existing LinkedIn session preserved HTTP 999 and returned
+`latest_post_blocked`, without modifying the saved session. It did not establish
+successful LinkedIn extraction.
 
 ## Native request profiles
 

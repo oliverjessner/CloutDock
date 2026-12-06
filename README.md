@@ -12,6 +12,8 @@ Click the number in the menu bar, choose Settings and enter your username or cha
 
 - Follow accounts on Instagram, TikTok, LinkedIn, YouTube, X, Threads, Twitch, GitHub and Telegram.
 - Keep multiple accounts for the same platform, with your own labels.
+- Open Instagram, TikTok, Threads, X and LinkedIn accounts to preview the latest available post, with a local 15-minute cache.
+- Open a discovered YouTube channel video in the same detail view, with content-only refresh and local caching.
 - Keep the total visible in the menu bar, with a compact indicator for incomplete or stale data and precision details in its tooltip.
 - See ↑, ↓ or – beside the total and in the menu bar, compared with the immediately previous completed refresh.
 - Refresh every 30 minutes, hourly, every six hours or daily.

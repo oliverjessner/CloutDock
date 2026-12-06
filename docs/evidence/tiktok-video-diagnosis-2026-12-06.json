@@ -1,0 +1,525 @@
+{
+  "recordedAt": "2026-12-06T14:42:15.797Z",
+  "runtime": "v26.13.1",
+  "fetcharyVersion": "3.1.1",
+  "profileURL": "https://www.tiktok.com/@oliverjessner",
+  "method": "Public SDK calls with CloutDock options; exact guarded readResource observed unchanged; same captured DOM parsed by posts and videos readers; SDK post result passed unchanged to CloutDock selection",
+  "savedSessionsUsed": false,
+  "userDatabaseAccessed": false,
+  "rawPayloadSaved": false,
+  "cookiesInspected": false,
+  "applicationStateChanged": false,
+  "options": {
+    "mode": "auto",
+    "consent": "reject",
+    "timeout": 30000,
+    "insecure": false,
+    "cacheTtlMs": 0,
+    "profileRotation": "default"
+  },
+  "captures": [
+    {
+      "operation": "extractPosts",
+      "startedAt": "2026-12-06T14:42:15.798Z",
+      "snapshots": [
+        {
+          "mode": "http",
+          "status": 200,
+          "finalIdentityMatches": true,
+          "consent": {
+            "detected": false,
+            "status": "not_detected"
+          },
+          "resolvedProfile": "notebook-1",
+          "raw": {
+            "bytes": 378053,
+            "title": "TikTok - Make Your Day",
+            "ownPostAnchorCount": 0,
+            "postGridCount": 0,
+            "videoElementCount": 0,
+            "universalHydrationPresent": true,
+            "userDetail": {
+              "statusCode": 0,
+              "reportedVideoCount": 864,
+              "embeddedItemCount": 0,
+              "privateAccount": false
+            },
+            "userPosts": null,
+            "challengeMarkup": false,
+            "sameSnapshotParsedPosts": 0,
+            "sameSnapshotParsedVideos": 0,
+            "unavailableStringInMarkup": true
+          },
+          "rendered": null
+        },
+        {
+          "mode": "browser",
+          "status": 200,
+          "finalIdentityMatches": true,
+          "consent": {
+            "detected": true,
+            "status": "handled"
+          },
+          "resolvedProfile": "notebook-1",
+          "raw": {
+            "bytes": 378053,
+            "title": "TikTok - Make Your Day",
+            "ownPostAnchorCount": 0,
+            "postGridCount": 0,
+            "videoElementCount": 0,
+            "universalHydrationPresent": true,
+            "userDetail": {
+              "statusCode": 0,
+              "reportedVideoCount": 864,
+              "embeddedItemCount": 0,
+              "privateAccount": false
+            },
+            "userPosts": null,
+            "challengeMarkup": false,
+            "sameSnapshotParsedPosts": 0,
+            "sameSnapshotParsedVideos": 0,
+            "unavailableStringInMarkup": true
+          },
+          "rendered": {
+            "bytes": 496083,
+            "title": "Oliver Jessner | Tech (@oliverjessner) | TikTok",
+            "ownPostAnchorCount": 0,
+            "postGridCount": 0,
+            "videoElementCount": 0,
+            "universalHydrationPresent": true,
+            "userDetail": {
+              "statusCode": 0,
+              "reportedVideoCount": 864,
+              "embeddedItemCount": 0,
+              "privateAccount": false
+            },
+            "userPosts": null,
+            "challengeMarkup": false,
+            "sameSnapshotParsedPosts": 0,
+            "sameSnapshotParsedVideos": 0,
+            "unavailableStringInMarkup": true
+          }
+        }
+      ],
+      "profileAPI": [
+        {
+          "route": "profile_item_list",
+          "method": "GET",
+          "status": 200,
+          "bodyBytes": 0,
+          "contentType": "application/json",
+          "declaredLength": 0
+        },
+        {
+          "route": "profile_item_list",
+          "method": "GET",
+          "status": 200,
+          "bodyBytes": 0,
+          "contentType": "application/json",
+          "declaredLength": 0
+        }
+      ],
+      "result": {
+        "type": "posts",
+        "status": 200,
+        "captureMode": "browser",
+        "rowCount": 0
+      },
+      "normalized": {
+        "post": null,
+        "validOwnRows": 0
+      },
+      "durationMs": 11127,
+      "variant": "cloutdock_options"
+    },
+    {
+      "operation": "extractVideos",
+      "startedAt": "2026-12-06T14:42:26.925Z",
+      "snapshots": [
+        {
+          "mode": "http",
+          "status": 200,
+          "finalIdentityMatches": true,
+          "consent": {
+            "detected": false,
+            "status": "not_detected"
+          },
+          "resolvedProfile": "notebook-2",
+          "raw": {
+            "bytes": 378969,
+            "title": "TikTok - Make Your Day",
+            "ownPostAnchorCount": 0,
+            "postGridCount": 0,
+            "videoElementCount": 0,
+            "universalHydrationPresent": true,
+            "userDetail": {
+              "statusCode": 0,
+              "reportedVideoCount": 864,
+              "embeddedItemCount": 0,
+              "privateAccount": false
+            },
+            "userPosts": null,
+            "challengeMarkup": false,
+            "sameSnapshotParsedPosts": 0,
+            "sameSnapshotParsedVideos": 0,
+            "unavailableStringInMarkup": true
+          },
+          "rendered": null
+        },
+        {
+          "mode": "browser",
+          "status": 200,
+          "finalIdentityMatches": true,
+          "consent": {
+            "detected": true,
+            "status": "handled"
+          },
+          "resolvedProfile": "notebook-2",
+          "raw": {
+            "bytes": 378969,
+            "title": "TikTok - Make Your Day",
+            "ownPostAnchorCount": 0,
+            "postGridCount": 0,
+            "videoElementCount": 0,
+            "universalHydrationPresent": true,
+            "userDetail": {
+              "statusCode": 0,
+              "reportedVideoCount": 864,
+              "embeddedItemCount": 0,
+              "privateAccount": false
+            },
+            "userPosts": null,
+            "challengeMarkup": false,
+            "sameSnapshotParsedPosts": 0,
+            "sameSnapshotParsedVideos": 0,
+            "unavailableStringInMarkup": true
+          },
+          "rendered": {
+            "bytes": 496134,
+            "title": "Oliver Jessner | Tech (@oliverjessner) | TikTok",
+            "ownPostAnchorCount": 0,
+            "postGridCount": 0,
+            "videoElementCount": 0,
+            "universalHydrationPresent": true,
+            "userDetail": {
+              "statusCode": 0,
+              "reportedVideoCount": 864,
+              "embeddedItemCount": 0,
+              "privateAccount": false
+            },
+            "userPosts": null,
+            "challengeMarkup": false,
+            "sameSnapshotParsedPosts": 0,
+            "sameSnapshotParsedVideos": 0,
+            "unavailableStringInMarkup": true
+          }
+        }
+      ],
+      "profileAPI": [
+        {
+          "route": "profile_item_list",
+          "method": "GET",
+          "status": 200,
+          "bodyBytes": 0,
+          "contentType": "application/json",
+          "declaredLength": 0
+        },
+        {
+          "route": "profile_item_list",
+          "method": "GET",
+          "status": 200,
+          "bodyBytes": 0,
+          "contentType": "application/json",
+          "declaredLength": 0
+        }
+      ],
+      "result": {
+        "type": "videos",
+        "status": 200,
+        "captureMode": "browser",
+        "rowCount": 0,
+        "ownedPermalinkCount": 0,
+        "rows": []
+      },
+      "durationMs": 7703,
+      "variant": "cloutdock_options"
+    },
+    {
+      "operation": "extractPosts",
+      "variant": "sdk_one_argument_default",
+      "startedAt": "2026-12-06T14:43:37.367Z",
+      "snapshots": [
+        {
+          "mode": "http",
+          "status": 200,
+          "finalIdentityMatches": true,
+          "consent": {
+            "detected": false,
+            "status": "not_detected"
+          },
+          "resolvedProfile": "notebook-1",
+          "raw": {
+            "bytes": 377890,
+            "title": "TikTok - Make Your Day",
+            "ownPostAnchorCount": 0,
+            "postGridCount": 0,
+            "videoElementCount": 0,
+            "universalHydrationPresent": true,
+            "userDetail": {
+              "statusCode": 0,
+              "reportedVideoCount": 864,
+              "embeddedItemCount": 0,
+              "privateAccount": false
+            },
+            "userPosts": null,
+            "challengeMarkup": false,
+            "unavailableStringInMarkup": true,
+            "sameSnapshotParsedPosts": 0,
+            "sameSnapshotParsedVideos": 0
+          },
+          "rendered": null
+        },
+        {
+          "mode": "browser",
+          "status": 200,
+          "finalIdentityMatches": true,
+          "consent": {
+            "detected": true,
+            "status": "handled"
+          },
+          "resolvedProfile": "notebook-1",
+          "raw": {
+            "bytes": 377890,
+            "title": "TikTok - Make Your Day",
+            "ownPostAnchorCount": 0,
+            "postGridCount": 0,
+            "videoElementCount": 0,
+            "universalHydrationPresent": true,
+            "userDetail": {
+              "statusCode": 0,
+              "reportedVideoCount": 864,
+              "embeddedItemCount": 0,
+              "privateAccount": false
+            },
+            "userPosts": null,
+            "challengeMarkup": false,
+            "unavailableStringInMarkup": true,
+            "sameSnapshotParsedPosts": 0,
+            "sameSnapshotParsedVideos": 0
+          },
+          "rendered": {
+            "bytes": 495223,
+            "title": "Oliver Jessner | Tech (@oliverjessner) | TikTok",
+            "ownPostAnchorCount": 0,
+            "postGridCount": 0,
+            "videoElementCount": 0,
+            "universalHydrationPresent": true,
+            "userDetail": {
+              "statusCode": 0,
+              "reportedVideoCount": 864,
+              "embeddedItemCount": 0,
+              "privateAccount": false
+            },
+            "userPosts": null,
+            "challengeMarkup": false,
+            "unavailableStringInMarkup": true,
+            "sameSnapshotParsedPosts": 0,
+            "sameSnapshotParsedVideos": 0
+          }
+        }
+      ],
+      "profileAPI": [
+        {
+          "route": "profile_item_list",
+          "method": "GET",
+          "status": 200,
+          "bodyBytes": 0,
+          "contentType": "application/json",
+          "declaredLength": 0
+        },
+        {
+          "route": "profile_item_list",
+          "method": "GET",
+          "status": 200,
+          "bodyBytes": 0,
+          "contentType": "application/json",
+          "declaredLength": 0
+        }
+      ],
+      "result": {
+        "type": "posts",
+        "status": 200,
+        "captureMode": "browser",
+        "rowCount": 0
+      },
+      "normalized": {
+        "post": null,
+        "validOwnRows": 0
+      },
+      "durationMs": 9210
+    },
+    {
+      "operation": "extractPosts",
+      "variant": "cloutdock_native_profile_off",
+      "startedAt": "2026-12-06T14:43:46.577Z",
+      "snapshots": [
+        {
+          "mode": "http",
+          "status": 200,
+          "finalIdentityMatches": true,
+          "consent": {
+            "detected": false,
+            "status": "not_detected"
+          },
+          "resolvedProfile": "fetchary-native",
+          "raw": {
+            "bytes": 379422,
+            "title": "TikTok - Make Your Day",
+            "ownPostAnchorCount": 0,
+            "postGridCount": 0,
+            "videoElementCount": 0,
+            "universalHydrationPresent": true,
+            "userDetail": {
+              "statusCode": 0,
+              "reportedVideoCount": 864,
+              "embeddedItemCount": 0,
+              "privateAccount": false
+            },
+            "userPosts": null,
+            "challengeMarkup": false,
+            "unavailableStringInMarkup": true,
+            "sameSnapshotParsedPosts": 0,
+            "sameSnapshotParsedVideos": 0
+          },
+          "rendered": null
+        }
+      ],
+      "profileAPI": [
+        {
+          "route": "profile_item_list",
+          "method": "GET",
+          "status": 200,
+          "bodyBytes": 0,
+          "contentType": "application/json",
+          "declaredLength": 0
+        },
+        {
+          "route": "profile_item_list",
+          "method": "GET",
+          "status": 200,
+          "bodyBytes": 0,
+          "contentType": "application/json",
+          "declaredLength": 0
+        }
+      ],
+      "error": [
+        {
+          "name": "FetcharyBrowserError",
+          "phase": "resource"
+        },
+        {
+          "name": "FetcharyFetchError"
+        },
+        {
+          "name": "Error"
+        }
+      ],
+      "durationMs": 3757
+    }
+  ],
+  "conclusion": {
+    "captureContainsOwnPostData": false,
+    "extractVideosRecoversValidatedOwnPermalinks": false,
+    "nativeChromiumRecoversPosts": null,
+    "established": "No own TikTok post/video records reached the parsers in the successful SDK captures. The guarded profile-list responses themselves had HTTP 200, Content-Length 0, and zero body bytes. CloutDock normalized the same empty SDK result without filtering out posts.",
+    "defaultOptionsComparison": "The exactly one-argument SDK extractPosts call reproduced the same empty delivery; CloutDock-specific options are not required for this failure.",
+    "nativeProfileComparison": "A single profileRotation:off comparison did not recover data and ended in a resource error. It was not retried.",
+    "nativeTransportObservation": "A single fresh anonymous Chromium navigation without the SDK proxy or interception also received two zero-byte profile-list XHR responses. Recognized challenge markup appeared and the diagnostic stopped without interacting.",
+    "transportCausality": "Empty delivery is not exclusive to the guarded Node resource transport in these observations. The underlying server/access decision is not established; neither authentication nor changing TLS/request profiles is claimed to fix it.",
+    "validTikTokVideoFallbackAvailable": false,
+    "applicationAction": "Do not repeat extractVideos as a fallback when extractPosts has no delivered records. Describe the unavailable TikTok extraction honestly and offer the existing public profile link."
+  },
+  "comparisonsRecordedAt": "2026-12-06T14:43:37.366Z",
+  "markupStringCaveat": "unavailableStringInMarkup scans source text including hydration/locale scripts; it is not proof of a visible error or access wall.",
+  "transportBoundary": {
+    "sdkBrowserInterception": "Every browser HTTP(S) resource is intercepted, forwarded by guarded Node readResource, and fulfilled back to Chromium. Its failing proxy prevents unguarded background network.",
+    "source": "node_modules/fetchary/src/capture/browser.js:83,156-200",
+    "inference": "The SDK zero-byte responses prove guarded Node-transport delivery only; they do not establish native Chromium XHR behavior."
+  },
+  "nativeChromiumComparison": {
+    "startedAt": "2026-12-06T14:47:01.362Z",
+    "method": "One fresh anonymous Chromium capture; notebook-1 emulation matches SDK browser profile; native Chromium HTTP/XHR with no SDK proxy or request interception",
+    "savedSessionsUsed": false,
+    "cookiesImported": false,
+    "cookiesInspected": false,
+    "rawPayloadSaved": false,
+    "challengeInteraction": false,
+    "profileAPI": [
+      {
+        "route": "profile_item_list",
+        "status": 200,
+        "contentType": "application/json",
+        "declaredLength": 0,
+        "bodyBytes": 0
+      },
+      {
+        "route": "profile_item_list",
+        "status": 200,
+        "contentType": "application/json",
+        "declaredLength": 0,
+        "bodyBytes": 0
+      }
+    ],
+    "navigationStarted": true,
+    "status": 200,
+    "cookieRejectionControlClicked": false,
+    "challengeMarkup": true,
+    "stoppedForAccessSignal": true,
+    "finalIdentityMatches": true,
+    "durationMs": 9896,
+    "challengeMarkerVisibilityVerified": false,
+    "interpretation": "The conservative selector match caused an immediate stop; visibility was not inspected and no challenge was solved. No DOM post snapshot was collected after the stop, so nativeChromiumRecoversPosts remains null.",
+    "consentComparisonCaveat": "The rejection control was not found in the one native capture. SDK captures reported handled rejection. This is not a fully identical consent-state comparison or proof of the particular server policy."
+  },
+  "nativeChromiumPreflight": {
+    "error": {
+      "name": "TypeError"
+    },
+    "cause": "Diagnostic omitted the required AbortSignal when applying the SDK browser profile; fixed before any TikTok navigation.",
+    "tiktokNavigationStarted": false,
+    "durationMs": 1245
+  },
+  "upstreamFollowUp": {
+    "scope": "Fetchary capture/access-availability reporting, not a TikTok post ID or generic video parser patch based on these captures.",
+    "sourceObservations": [
+      {
+        "file": "node_modules/fetchary/src/capture/browser.js:83,156-200",
+        "finding": "SDK Chromium HTTP(S) resources are fulfilled by guarded Node readResource; its loopback proxy blocks unguarded traffic."
+      },
+      {
+        "file": "node_modules/fetchary/src/extract/index.js:140-148",
+        "finding": "The general access detector does not explicitly include the TikTok captcha selectors already recognized by the TikTok overlay safety code."
+      },
+      {
+        "file": "node_modules/fetchary/src/vendors/tiktok.js:69",
+        "finding": "TikTok overlay safety already recognizes .captcha-verify-container, [id^=\"captcha\"], and [data-e2e=\"captcha\"]."
+      },
+      {
+        "file": "node_modules/fetchary/src/extract/index.js:451-455",
+        "finding": "Post extraction suppresses content behind a recognized access state by returning an empty array, without returning that access state to the PostsResult consumer."
+      },
+      {
+        "file": "node_modules/fetchary/src/extract/posts/tiktok.js:88-118",
+        "finding": "Post reading needs declared ItemModule/user-post records or actual DOM post links. The observed empty item lists and absent own DOM links provide no IDs to recover."
+      }
+    ],
+    "requestedChanges": [
+      "Add a bounded TikTok post-capture availability outcome that distinguishes a genuinely empty accessible timeline from a profile reporting posts while its post-list delivery is empty or access-gated. Preserve follower metrics independently.",
+      "Recognize visible TikTok challenge/login states consistently with vendor safety detection and expose a safe blocked/unavailable outcome to extractPosts consumers rather than an indistinguishable success-empty array.",
+      "Add reduced zero-byte-list/nonzero-profile-count and visible challenge regression fixtures. Verify the corrected availability reporting through the public SDK and CloutDock adapter on the same captured response.",
+      "Investigate the empty upstream delivery in a separate authorized capture task before promising actual post recovery. Do not invent video IDs, infer dates from IDs, import sessions, solve challenges, paginate private endpoints or replace guarded networking as a consumer fallback."
+    ],
+    "implemented": false,
+    "restoresActualTikTokPostsClaimed": false
+  }
+}

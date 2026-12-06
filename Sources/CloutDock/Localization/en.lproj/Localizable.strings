@@ -283,3 +283,51 @@
 "%1$lld von %2$lld Repositories gemessen" = "%1$lld of %2$lld repositories measured";
 "Die Star-Zahl konnte nicht geladen oder gelesen werden." = "The star count could not be loaded or read.";
 "Stars insgesamt · %1$lld/%2$lld gemessen" = "Total stars · %1$lld/%2$lld measured";
+
+/* Latest available social post. */
+"+%1$lld Medien" = "+%1$lld media";
+"Das Laden des Posts hat zu lange gedauert. Bitte erneut versuchen." = "Loading the post timed out. Please try again.";
+"Den vollständigen Text findest du im Originalpost." = "Read the full text in the original post.";
+"Der Post konnte nicht geladen werden. Bitte später erneut versuchen." = "The post could not be loaded. Please try again later.";
+"Der Post konnte wegen eines Netzwerkfehlers nicht geladen werden." = "A network error prevented the post from loading.";
+"Die Auswahl basiert auf den gefundenen Posts und kann unvollständig sein." = "Selected from the posts found; results may be incomplete.";
+"Diese Plattform unterstützt noch keine Post-Ansicht." = "Post previews are not yet supported for this platform.";
+"Es können nur die von der Plattform bereitgestellten Posts angezeigt werden." = "Only posts made available by the platform can be shown.";
+"Gefundener Post" = "Discovered post";
+"Kein öffentlicher Post gefunden" = "No public post found";
+"Letzter verfügbarer Post" = "Latest available post";
+"Medien nicht verfügbar" = "Media unavailable";
+"Mehr anzeigen" = "Show more";
+"Originalpost öffnen" = "Open original post";
+"Post aktualisieren" = "Refresh post";
+"Post anzeigen" = "Show post";
+"Post nicht verfügbar" = "Post unavailable";
+"Post wird geladen …" = "Loading post…";
+"Post-Abruf wartet auf den laufenden Vorgang …" = "Post is waiting for the current operation…";
+"Veröffentlichungsdatum unbekannt" = "Publication date unknown";
+"Video im Originalpost ansehen" = "Watch video in original post";
+"Weniger anzeigen" = "Show less";
+"Zuletzt erfolgreich abgerufen: %1$@" = "Last successfully loaded: %1$@";
+"Text nicht verfügbar" = "Text unavailable";
+"Die Plattform blockiert den Post-Abruf. Bitte später erneut versuchen." = "The platform is blocking post requests. Please try again later.";
+
+/* YouTube video discovery. */
+"Video aktualisieren" = "Refresh video";
+"Video anzeigen" = "Show video";
+"Video öffnen" = "Open video";
+"Gefundenes Video" = "Discovered video";
+"Kein Video gefunden" = "No video found";
+"Video nicht verfügbar" = "Video unavailable";
+"Video wird geladen …" = "Loading video…";
+"Video-Abruf wartet auf den laufenden Vorgang …" = "Video is waiting for the current operation…";
+"Video auf YouTube ansehen" = "Watch video on YouTube";
+"Beschreibung nicht verfügbar" = "Description unavailable";
+"Die Auswahl basiert auf den gefundenen Videos und kann unvollständig sein." = "Selected from the videos found; results may be incomplete.";
+"Es können nur die von der Plattform bereitgestellten Videos angezeigt werden." = "Only videos made available by the platform can be shown.";
+"Das Video konnte wegen eines Netzwerkfehlers nicht geladen werden." = "A network error prevented the video from loading.";
+"Das Laden des Videos hat zu lange gedauert. Bitte erneut versuchen." = "Loading the video timed out. Please try again.";
+"Die Plattform blockiert den Video-Abruf. Bitte später erneut versuchen." = "The platform is blocking video requests. Please try again later.";
+"Das Video konnte nicht geladen werden. Bitte später erneut versuchen." = "The video could not be loaded. Please try again later.";
+"Diese Plattform unterstützt noch keine Video-Ansicht." = "Video previews are not yet supported for this platform.";
+"Keine TikTok-Posts verfügbar" = "No TikTok posts available";
+"Öffne dein TikTok-Profil, um die Beiträge direkt anzusehen." = "Open your TikTok profile to view the posts directly.";

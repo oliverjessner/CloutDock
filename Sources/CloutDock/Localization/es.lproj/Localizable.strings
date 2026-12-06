@@ -283,3 +283,51 @@
 "%1$lld von %2$lld Repositories gemessen" = "%1$lld de %2$lld repositorios medidos";
 "Die Star-Zahl konnte nicht geladen oder gelesen werden." = "No se pudo cargar o leer el número de estrellas.";
 "Stars insgesamt · %1$lld/%2$lld gemessen" = "Estrellas totales · %1$lld/%2$lld medidos";
+
+/* Latest available social post. */
+"+%1$lld Medien" = "+%1$lld archivos";
+"Das Laden des Posts hat zu lange gedauert. Bitte erneut versuchen." = "Se agotó el tiempo de carga del post. Inténtalo de nuevo.";
+"Den vollständigen Text findest du im Originalpost." = "Lee el texto completo en el post original.";
+"Der Post konnte nicht geladen werden. Bitte später erneut versuchen." = "No se pudo cargar el post. Inténtalo más tarde.";
+"Der Post konnte wegen eines Netzwerkfehlers nicht geladen werden." = "Un error de red impidió cargar el post.";
+"Die Auswahl basiert auf den gefundenen Posts und kann unvollständig sein." = "Seleccionado entre los posts encontrados; los resultados pueden estar incompletos.";
+"Diese Plattform unterstützt noch keine Post-Ansicht." = "Esta plataforma aún no admite vistas previas de posts.";
+"Es können nur die von der Plattform bereitgestellten Posts angezeigt werden." = "Solo se pueden mostrar los posts que la plataforma pone a disposición.";
+"Gefundener Post" = "Post encontrado";
+"Kein öffentlicher Post gefunden" = "No se encontró ningún post público";
+"Letzter verfügbarer Post" = "Último post disponible";
+"Medien nicht verfügbar" = "Contenido multimedia no disponible";
+"Mehr anzeigen" = "Mostrar más";
+"Originalpost öffnen" = "Abrir post original";
+"Post aktualisieren" = "Actualizar post";
+"Post anzeigen" = "Mostrar post";
+"Post nicht verfügbar" = "Post no disponible";
+"Post wird geladen …" = "Cargando post…";
+"Post-Abruf wartet auf den laufenden Vorgang …" = "El post está esperando a que termine la operación actual…";
+"Veröffentlichungsdatum unbekannt" = "Fecha de publicación desconocida";
+"Video im Originalpost ansehen" = "Ver vídeo en el post original";
+"Weniger anzeigen" = "Mostrar menos";
+"Zuletzt erfolgreich abgerufen: %1$@" = "Última carga correcta: %1$@";
+"Text nicht verfügbar" = "Texto no disponible";
+"Die Plattform blockiert den Post-Abruf. Bitte später erneut versuchen." = "La plataforma está bloqueando las solicitudes de posts. Inténtalo más tarde.";
+
+/* YouTube video discovery. */
+"Video aktualisieren" = "Actualizar vídeo";
+"Video anzeigen" = "Mostrar vídeo";
+"Video öffnen" = "Abrir vídeo";
+"Gefundenes Video" = "Vídeo encontrado";
+"Kein Video gefunden" = "No se encontró ningún vídeo";
+"Video nicht verfügbar" = "Vídeo no disponible";
+"Video wird geladen …" = "Cargando vídeo…";
+"Video-Abruf wartet auf den laufenden Vorgang …" = "El vídeo espera a que termine la operación actual…";
+"Video auf YouTube ansehen" = "Ver vídeo en YouTube";
+"Beschreibung nicht verfügbar" = "Descripción no disponible";
+"Die Auswahl basiert auf den gefundenen Videos und kann unvollständig sein." = "La selección se basa en los vídeos encontrados y puede estar incompleta.";
+"Es können nur die von der Plattform bereitgestellten Videos angezeigt werden." = "Solo se pueden mostrar los vídeos que la plataforma pone a disposición.";
+"Das Video konnte wegen eines Netzwerkfehlers nicht geladen werden." = "No se pudo cargar el vídeo debido a un error de red.";
+"Das Laden des Videos hat zu lange gedauert. Bitte erneut versuchen." = "La carga del vídeo tardó demasiado. Inténtalo de nuevo.";
+"Die Plattform blockiert den Video-Abruf. Bitte später erneut versuchen." = "La plataforma está bloqueando las solicitudes de vídeos. Inténtalo más tarde.";
+"Das Video konnte nicht geladen werden. Bitte später erneut versuchen." = "No se pudo cargar el vídeo. Inténtalo más tarde.";
+"Diese Plattform unterstützt noch keine Video-Ansicht." = "Las vistas previas de vídeos aún no están disponibles para esta plataforma.";
+"Keine TikTok-Posts verfügbar" = "No hay posts de TikTok disponibles";
+"Öffne dein TikTok-Profil, um die Beiträge direkt anzusehen." = "Abre tu perfil de TikTok para ver los posts directamente.";

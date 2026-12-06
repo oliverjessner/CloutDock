@@ -153,7 +153,7 @@ final class StatePersistenceTests: XCTestCase {
         try storage.save(saved)
         XCTAssertEqual(try storage.loadAttempts(accountID: account.id), [observation])
         XCTAssertEqual(try sql("SELECT unused_previous_field FROM settings"), [["1"]])
-        XCTAssertEqual(try sql("PRAGMA user_version"), [["3"]])
+        XCTAssertEqual(try sql("PRAGMA user_version"), [["4"]])
     }
 
     func testOtherApplicationDatabaseIsPreserved() throws {
@@ -278,7 +278,7 @@ final class StatePersistenceTests: XCTestCase {
         let failed = attempt(account, at: date.addingTimeInterval(2), count: nil, status: .extractionError)
         try storage.save(saved, attempt: first)
         try storage.save(saved, attempt: failed)
-        _ = try sql("DROP TABLE repository_samples; DROP TABLE tracked_repositories; DROP TABLE repository_refresh_totals; DROP TABLE repository_settings; DROP TABLE refresh_totals; PRAGMA user_version=1")
+        _ = try sql("DROP TABLE latest_post_cache; DROP TABLE repository_samples; DROP TABLE tracked_repositories; DROP TABLE repository_refresh_totals; DROP TABLE repository_settings; DROP TABLE refresh_totals; PRAGMA user_version=1")
         let settings = try sql("SELECT * FROM settings")
         let accounts = try sql("SELECT * FROM accounts ORDER BY sort_order")
         let samples = try sql("SELECT * FROM samples ORDER BY id")
@@ -291,7 +291,7 @@ final class StatePersistenceTests: XCTestCase {
         XCTAssertEqual(restored.language, saved.language)
         XCTAssertEqual(try storage.loadAttempts(accountID: account.id), [first, failed])
         XCTAssertEqual(try storage.loadRefreshTotals(), [])
-        XCTAssertEqual(try sql("PRAGMA user_version"), [["3"]])
+        XCTAssertEqual(try sql("PRAGMA user_version"), [["4"]])
         XCTAssertEqual(try sql("SELECT * FROM settings"), settings)
         XCTAssertEqual(try sql("SELECT * FROM accounts ORDER BY sort_order"), accounts)
         XCTAssertEqual(try sql("SELECT * FROM samples ORDER BY id"), samples)
@@ -304,7 +304,7 @@ final class StatePersistenceTests: XCTestCase {
         var account = makeAccount("blocked-upgrade")
         account.samples = [sample(12, at: Date())]
         try storage.save(SavedState(accounts: [account]))
-        _ = try sql("DROP TABLE repository_samples; DROP TABLE tracked_repositories; DROP TABLE repository_refresh_totals; DROP TABLE repository_settings; DROP TABLE refresh_totals; CREATE TABLE refresh_totals(incompatible TEXT); PRAGMA user_version=1")
+        _ = try sql("DROP TABLE latest_post_cache; DROP TABLE repository_samples; DROP TABLE tracked_repositories; DROP TABLE repository_refresh_totals; DROP TABLE repository_settings; DROP TABLE refresh_totals; CREATE TABLE refresh_totals(incompatible TEXT); PRAGMA user_version=1")
         let accounts = try sql("SELECT * FROM accounts")
         let samples = try sql("SELECT * FROM samples")
         XCTAssertThrowsError(try storage.load())

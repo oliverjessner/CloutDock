@@ -14,12 +14,27 @@ struct RepositoryDiscoveryState: Identifiable {
     }
 }
 
+struct LatestPostState {
+    var cache: CachedLatestPost?
+    var isLoading: Bool
+    var isQueued: Bool
+    var error: LatestPostFailure?
+    var post: LatestPost? { cache?.post }
+    var checkedAt: Date? { cache?.checkedAt }
+    var errorDescription: String? { error?.errorDescription }
+}
+
 @MainActor
 final class AppStore: ObservableObject {
     @Published private(set) var accounts: [SocialAccount] = []
     @Published private(set) var repositories: [GitHubRepository] = []
     @Published private(set) var repositoryTotals: [RepositoryRefreshTotal] = []
     @Published private(set) var repositorySort: RepositorySort = .stars
+    @Published private(set) var latestPosts: [CachedLatestPost] = []
+    @Published private(set) var isFetchingLatestPost = false
+    @Published private var pendingPostAccountIDs: [String] = []
+    @Published private var activePostAccountID: String?
+    @Published private var latestPostErrors: [String: LatestPostFailure] = [:]
     @Published private(set) var accountDetailID: String?
     @Published private(set) var repositoryDiscovery: RepositoryDiscoveryState?
     @Published private(set) var isDiscoveringRepositories = false
@@ -44,6 +59,8 @@ final class AppStore: ObservableObject {
     private var refreshTask: Task<Void, Never>?
     private var loginTask: Task<Void, Never>?
     private var discoveryTask: Task<Void, Never>?
+    private var latestPostTask: Task<Void, Never>?
+    private var latestPostCancellationRequested = false
     private var refreshRepositoryAccountIDs = Set<String>()
     private var timer: Timer?
     private var persistenceBlocked = false
@@ -68,7 +85,7 @@ final class AppStore: ObservableObject {
 
     var enabledAccounts: [SocialAccount] { accounts.filter(\.enabled) }
     var fetchableAccounts: [SocialAccount] { enabledAccounts.filter { !$0.isStatic } }
-    var isBusy: Bool { isRefreshing || loginFlow != nil || isRemovingSession || isDiscoveringRepositories }
+    var isBusy: Bool { isRefreshing || loginFlow != nil || isRemovingSession || isDiscoveringRepositories || isFetchingLatestPost }
     var hasRecordedCounts: Bool { enabledAccounts.contains { $0.latest != nil } }
     var total: Int? {
         let values = enabledAccounts.compactMap { $0.latest?.count }
@@ -124,16 +141,110 @@ final class AppStore: ObservableObject {
             isRefreshing: isRefreshing && refreshRepositoryAccountIDs.contains(accountID))
     }
 
-    // Platform-specific detail navigation stays local. Opening a page never
-    // starts discovery or extraction; future platform views can use this route.
+    func latestPostState(for accountID: String) -> LatestPostState {
+        LatestPostState(cache: latestPosts.first(where: { $0.accountID == accountID }),
+            isLoading: activePostAccountID == accountID, isQueued: pendingPostAccountIDs.contains(accountID),
+            error: latestPostErrors[accountID])
+    }
+
+    // Both platform-specific details share this route. Local metrics/cache are
+    // visible immediately; only supported post platforms schedule lazy I/O.
     func openAccountDetail(_ account: SocialAccount) {
-        guard account.platform == .github, accounts.contains(where: { $0.id == account.id }) else { return }
-        accountDetailID = account.id
+        guard let current = accounts.first(where: { $0.id == account.id }), current.platform.supportsAccountDetail else { return }
+        cancelLatestPostRequests(except: current.id)
+        accountDetailID = current.id
+        detailDidBecomeVisible()
+    }
+
+    // Both row navigation and an actual popover reopening enter through this
+    // lifecycle hook. Merely focusing settings or opening GitHub stays local.
+    func detailDidBecomeVisible(now: Date = Date()) {
+        guard !showingSettings,
+              let id = accountDetailID, let account = accounts.first(where: { $0.id == id }),
+              account.platform.supportsLatestPost,
+              latestPosts.first(where: { $0.accountID == id })?.isFresh(now: now) != true else { return }
+        queueLatestPost(account)
+    }
+
+    // AppKit and the visible SwiftUI refresh buttons use the same route-aware
+    // intent, keeping post extraction separate from follower refresh cycles.
+    func refreshVisibleContent() {
+        guard !showingSettings, loginFlow == nil,
+              repositoryDiscovery == nil || repositoryDiscovery?.accountID != accountDetailID,
+              !isRemovingSession, !persistenceBlocked, !shuttingDown else { return }
+        if let id = accountDetailID, let account = accounts.first(where: { $0.id == id }) {
+            if account.platform.supportsLatestPost { refreshLatestPost(account); return }
+            if account.platform == .github {
+                if account.enabled { requestRefresh(account: account) }
+                return
+            }
+        }
+        requestRefresh()
     }
 
     func closeAccountDetail() {
         cancelRepositoryDiscovery()
+        cancelLatestPostRequests()
         accountDetailID = nil
+    }
+
+    func refreshLatestPost(_ account: SocialAccount) {
+        guard let current = accounts.first(where: { $0.id == account.id }), current.platform.supportsLatestPost else { return }
+        queueLatestPost(current)
+    }
+
+    private func queueLatestPost(_ account: SocialAccount) {
+        guard !persistenceBlocked, !shuttingDown,
+              activePostAccountID != account.id || latestPostCancellationRequested,
+              !pendingPostAccountIDs.contains(account.id) else { return }
+        latestPostErrors[account.id] = nil
+        pendingPostAccountIDs.append(account.id)
+        drainLatestPostQueue()
+    }
+
+    private func cancelLatestPostRequests(except accountID: String? = nil) {
+        pendingPostAccountIDs.removeAll { $0 != accountID }
+        if activePostAccountID != nil, activePostAccountID != accountID {
+            latestPostCancellationRequested = true
+            latestPostTask?.cancel()
+        }
+    }
+
+    private func drainLatestPostQueue() {
+        guard !isBusy, latestPostTask == nil, !persistenceBlocked, !shuttingDown else { return }
+        while let id = pendingPostAccountIDs.first {
+            pendingPostAccountIDs.removeFirst()
+            guard let account = accounts.first(where: { $0.id == id }), account.platform.supportsLatestPost else { continue }
+            activePostAccountID = id
+            latestPostCancellationRequested = false
+            isFetchingLatestPost = true
+            latestPostTask = Task { [weak self] in
+                guard let self else { return }
+                defer {
+                    self.isFetchingLatestPost = false
+                    self.activePostAccountID = nil
+                    self.latestPostTask = nil
+                    self.drainLatestPostQueue()
+                }
+                do {
+                    let cache = try await self.engine.fetchLatestPost(account, sessionDirectory: self.sessionDirectory)
+                    guard !Task.isCancelled, !self.shuttingDown,
+                          self.accounts.contains(where: { $0.id == account.id && $0.platform == account.platform && $0.url == account.url }) else { return }
+                    let previous = self.latestPosts
+                    self.latestPosts.removeAll { $0.accountID == account.id }
+                    self.latestPosts.append(cache)
+                    if !self.persist() {
+                        self.latestPosts = previous
+                        self.latestPostErrors[account.id] = .failed
+                    } else { self.latestPostErrors[account.id] = nil }
+                } catch {
+                    guard !Task.isCancelled, !self.shuttingDown,
+                          self.accounts.contains(where: { $0.id == account.id && $0.url == account.url }) else { return }
+                    self.latestPostErrors[account.id] = (error as? LatestPostFailure) ?? .failed
+                }
+            }
+            return
+        }
     }
 
     func setRepositorySort(_ sort: RepositorySort) {
@@ -151,7 +262,7 @@ final class AppStore: ObservableObject {
         isDiscoveringRepositories = true
         discoveryTask = Task { [weak self] in
             guard let self else { return }
-            defer { self.isDiscoveringRepositories = false; self.discoveryTask = nil }
+            defer { self.isDiscoveringRepositories = false; self.discoveryTask = nil; self.drainLatestPostQueue() }
             do {
                 var candidates = try await self.engine.discoverRepositories(current, sessionDirectory: self.sessionDirectory)
                 guard !Task.isCancelled, !self.shuttingDown, self.repositoryDiscovery?.accountID == current.id,
@@ -265,6 +376,7 @@ final class AppStore: ObservableObject {
     func save(_ draft: AccountDraft) async throws {
         guard !isBusy else { throw AppFailure.message(L10n.text("Bitte zuerst den laufenden Vorgang abschließen.")) }
         guard !persistenceBlocked else { throw AppFailure.message(L10n.text("Einstellungen können gerade nicht gespeichert werden.")) }
+        defer { drainLatestPostQueue() }
         let isStatic = draft.platform == .manual
         let canonical = isStatic ? "" : try draft.platform.profileURL(for: draft.profileName, kind: draft.profileKind)
         let fixedCount = isStatic ? try draft.validatedStaticCount() : nil
@@ -276,6 +388,7 @@ final class AppStore: ObservableObject {
         guard label.count <= 80 else { throw AppFailure.message(L10n.text("Die Bezeichnung darf höchstens 80 Zeichen enthalten.")) }
         let previousAccounts = accounts
         let previousRepositories = repositories, previousRepositoryTotals = repositoryTotals
+        let previousLatestPosts = latestPosts
         var replacedAccountID: String?
         if let id = draft.editingID, let index = accounts.firstIndex(where: { $0.id == id }) {
             // An identity change starts a new account, without reusing cookies
@@ -295,6 +408,7 @@ final class AppStore: ObservableObject {
                 accounts[current] = replacement
                 repositories.removeAll { $0.accountID == old.id }
                 repositoryTotals.removeAll { $0.accountID == old.id }
+                latestPosts.removeAll { $0.accountID == old.id }
                 replacedAccountID = old.id
             } else {
                 accounts[index].label = label
@@ -309,9 +423,11 @@ final class AppStore: ObservableObject {
         guard persist() else {
             accounts = previousAccounts
             repositories = previousRepositories; repositoryTotals = previousRepositoryTotals
+            latestPosts = previousLatestPosts
             throw AppFailure.message(storageIssue ?? L10n.text("Der Account konnte nicht gespeichert werden."))
         }
         if accountDetailID == replacedAccountID, replacedAccountID != nil { closeAccountDetail() }
+        if let replacedAccountID { latestPostErrors[replacedAccountID] = nil }
         if !isStatic { requestRefresh() }
     }
 
@@ -325,19 +441,25 @@ final class AppStore: ObservableObject {
         guard !isBusy, !persistenceBlocked else { return }
         isRemovingSession = true
         Task {
-            defer { isRemovingSession = false }
+            defer { isRemovingSession = false; drainLatestPostQueue() }
             do {
                 // Also remove a session that may have been written just before
                 // an interrupted login confirmed completion to this process.
                 if !account.isStatic { try await engine.logout(account, sessionDirectory: sessionDirectory) }
                 let previousAccounts = accounts
                 let previousRepositories = repositories, previousRepositoryTotals = repositoryTotals
+                let previousLatestPosts = latestPosts
                 accounts.removeAll { $0.id == account.id }
                 repositories.removeAll { $0.accountID == account.id }
                 repositoryTotals.removeAll { $0.accountID == account.id }
+                latestPosts.removeAll { $0.accountID == account.id }
                 if !persist() {
                     accounts = previousAccounts; repositories = previousRepositories; repositoryTotals = previousRepositoryTotals
-                } else if accountDetailID == account.id { closeAccountDetail() }
+                    latestPosts = previousLatestPosts
+                } else {
+                    latestPostErrors[account.id] = nil
+                    if accountDetailID == account.id { closeAccountDetail() }
+                }
             } catch {
                 message = L10n.text("Der Account wurde beibehalten, weil seine lokale Anmeldung nicht entfernt werden konnte. %@", AppFailure.description(for: error))
             }
@@ -348,7 +470,7 @@ final class AppStore: ObservableObject {
         guard !account.isStatic, !isBusy, !persistenceBlocked else { return }
         isRemovingSession = true
         Task {
-            defer { isRemovingSession = false }
+            defer { isRemovingSession = false; drainLatestPostQueue() }
             do {
                 try await engine.logout(account, sessionDirectory: sessionDirectory)
                 if let index = accounts.firstIndex(where: { $0.id == account.id }) {
@@ -450,6 +572,7 @@ final class AppStore: ObservableObject {
                         }
                     }
                 }
+                self.drainLatestPostQueue()
             }
             // Account audience and child stars share this one serial task and
             // EngineBridge slot. A platform failure never prevents later work.
@@ -535,6 +658,7 @@ final class AppStore: ObservableObject {
             self.loginFlow = nil
             self.loginTask = nil
             if completed { self.requestRefresh() }
+            self.drainLatestPostQueue()
         }
     }
 
@@ -556,6 +680,8 @@ final class AppStore: ObservableObject {
         refreshTask?.cancel()
         loginTask?.cancel()
         discoveryTask?.cancel()
+        latestPostTask?.cancel()
+        pendingPostAccountIDs.removeAll()
         engine.cancel()
         persist()
     }
@@ -592,6 +718,7 @@ final class AppStore: ObservableObject {
             repositories = saved.repositories
             repositoryTotals = saved.repositoryTotals
             repositorySort = saved.repositorySort
+            latestPosts = saved.latestPosts
             refreshInterval = saved.refreshInterval
             legacyShowDockBadge = saved.showDockBadge
             lastRefreshFinishedAt = saved.lastRefreshFinishedAt
@@ -610,7 +737,7 @@ final class AppStore: ObservableObject {
             let saved = SavedState(accounts: accounts, refreshInterval: refreshInterval,
                                    showDockBadge: legacyShowDockBadge, lastRefreshFinishedAt: lastRefreshFinishedAt,
                                    language: language, repositories: repositories, repositoryTotals: repositoryTotals,
-                                   repositorySort: repositorySort)
+                                   repositorySort: repositorySort, latestPosts: latestPosts)
             try persistence.save(saved, attempt: attempt, refreshTotal: refreshTotal)
             storageIssue = nil
             return true

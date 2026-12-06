@@ -17,7 +17,8 @@ struct CloutDockApplication {
 
 @MainActor
 final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
-    private let store = AppStore()
+    private let store: AppStore
+    private let currentDate: () -> Date
     private let popover = NSPopover()
     private var statusItem: NSStatusItem?
     private var storeChanges: AnyCancellable?
@@ -25,6 +26,18 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSPopoverDeleg
     private var keyboardMonitor: Any?
     private var terminationPending = false
     private var terminationReady = false
+
+    override init() {
+        store = AppStore()
+        currentDate = Date.init
+        super.init()
+    }
+
+    init(store: AppStore, currentDate: @escaping () -> Date = Date.init) {
+        self.store = store
+        self.currentDate = currentDate
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         createMenu()
@@ -123,13 +136,19 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSPopoverDeleg
         !store.showingSettings && store.loginFlow == nil
     }
 
+    // AppKit sends this only after a real hidden-to-visible presentation;
+    // activating an already shown popover does not revalidate the cache.
+    func popoverDidShow(_ notification: Notification) {
+        store.detailDidBecomeVisible(now: currentDate())
+    }
+
     func popoverShouldDetach(_ popover: NSPopover) -> Bool { false }
 
     private func showStatusMenu() {
         guard let button = statusItem?.button else { return }
         let menu = NSMenu()
         menu.addItem(withTitle: L10n.text("Übersicht öffnen"), action: #selector(showPopover), keyEquivalent: "").target = self
-        menu.addItem(withTitle: L10n.text("Jetzt aktualisieren"), action: #selector(refresh), keyEquivalent: "").target = self
+        menu.addItem(withTitle: L10n.text("Jetzt aktualisieren"), action: #selector(refreshAllAccounts), keyEquivalent: "").target = self
         menu.addItem(withTitle: L10n.text("Einstellungen …"), action: #selector(showSettings), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: L10n.text("CloutDock beenden"), action: #selector(requestQuit), keyEquivalent: "").target = self
@@ -163,26 +182,38 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSPopoverDeleg
 
     private func installKeyboardShortcuts() {
         keyboardMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, self.popover.isShown,
-                  event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command else { return event }
-            switch event.charactersIgnoringModifiers?.lowercased() {
-            case ",": self.showSettings()
-            case "r": self.refresh()
-            case "q": self.beginTermination()
-            case "w": self.hidePopover()
-            default: return event
-            }
-            return nil
+            guard let self else { return event }
+            return self.handlePopoverKeyDown(event, isPopoverShown: self.popover.isShown,
+                hasAttachedSheet: self.popover.contentViewController?.view.window?.attachedSheet != nil)
         }
     }
 
+    // The local AppKit monitor forwards the original NSEvent here. Keeping the
+    // dispatch boundary callable allows regression tests without opening an app
+    // or a popover, while exercising the same key filtering and refresh action.
+    func handlePopoverKeyDown(_ event: NSEvent, isPopoverShown: Bool, hasAttachedSheet: Bool = false) -> NSEvent? {
+        guard isPopoverShown,
+              event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command else { return event }
+        switch event.charactersIgnoringModifiers?.lowercased() {
+        case ",": showSettings()
+        case "r": if !hasAttachedSheet { refresh() }
+        case "q": beginTermination()
+        case "w": hidePopover()
+        default: return event
+        }
+        return nil
+    }
+
     @objc private func showSettings() {
-        showPopover()
         store.showingSettings = true
+        showPopover()
         updateStatusItem()
     }
 
-    @objc private func refresh() { store.requestRefresh() }
+    @objc private func refresh() { store.refreshVisibleContent() }
+    // The status-menu command explicitly refreshes all follower accounts, even
+    // when the last selected detail is currently hidden with the popover.
+    @objc private func refreshAllAccounts() { store.requestRefresh() }
     @objc private func didWake() { store.refreshIfDue() }
     @objc private func requestQuit() { beginTermination() }
 

@@ -77,7 +77,7 @@ async function main({durationOverride} = {}) {
   const emit=value=>process.stdout.write(`${JSON.stringify(value)}\n`);
   const owner=makeBrowserOwner({emit});
   try {
-    if(!['fetch','fetch_repository','discover_repositories','login','logout'].includes(operation)) throw new BridgeError('invalid_operation','Der angeforderte Vorgang ist unbekannt.');
+    if(!['fetch','fetch_repository','discover_repositories','fetch_latest_post','login','logout'].includes(operation)) throw new BridgeError('invalid_operation','Der angeforderte Vorgang ist unbekannt.');
     if(Number(process.versions.node.split('.')[0])<26) throw new BridgeError('runtime_version','Fetchary benötigt Node.js 26 oder neuer. Bitte die App mit dieser Version erstellen.');
     const request=await abortable(input.read(),controller.signal);
     let api;

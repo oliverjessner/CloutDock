@@ -185,7 +185,9 @@ struct DashboardView: View {
     @ViewBuilder private func accountDetail(_ account: SocialAccount) -> some View {
         switch account.platform {
         case .github: GitHubRepositoryDetailView(account: account)
-        default: overview
+        default:
+            if account.platform.supportsLatestPost { LatestPostDetailView(account: account) }
+            else { overview }
         }
     }
 
@@ -324,7 +326,7 @@ struct DashboardView: View {
                 }
             }.foregroundStyle(.secondary)
             Spacer(minLength: 16)
-            Button { store.requestRefresh() } label: {
+            Button { store.refreshVisibleContent() } label: {
                 Label(store.isRefreshing ? L10n.text("Aktualisiert …") : L10n.text("Aktualisieren"), systemImage: "arrow.clockwise")
                     .font(.system(size: 11, weight: .medium))
                     .padding(.horizontal, 4).padding(.vertical, 3)
@@ -344,22 +346,68 @@ struct DashboardView: View {
     }
 }
 
+struct AccountRowAccessibility {
+    let account: SocialAccount
+    let detail: String
+    let interval: TimeInterval
+    var now: Date = Date()
+
+    var showsSignIn: Bool {
+        !account.isStatic && account.platform != .github && account.enabled && account.lastStatus == .loginRequired
+    }
+
+    var label: String {
+        var parts = [account.platform.name, account.displayName]
+        if let sample = account.latest {
+            let count = (sample.approximate != false ? "≈ " : "") + DisplayFormat.count(sample.count)
+            parts.append("\(count) \(sample.metric.label)")
+            if let change = account.preciseChange, !account.isStale(interval: interval, now: now) {
+                parts.append(L10n.text("%1$@ seit vorheriger Messung", (change > 0 ? "+" : "") + DisplayFormat.count(change)))
+            }
+            parts.append(L10n.text("Letzter Abruf %1$@", DisplayFormat.timestamp(sample.date)))
+            if account.isStale(interval: interval, now: now) { parts.append(L10n.text("Messwert veraltet")) }
+        } else { parts.append(L10n.text("Noch keine Messung")) }
+        if !detail.isEmpty { parts.append(detail) }
+        if account.useSession { parts.append(L10n.text("Eigene lokale Fetchary-Sitzung")) }
+        return parts.joined(separator: ", ")
+    }
+}
+
 @MainActor
 private struct AccountRow: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.colorSchemeContrast) private var contrast
     let account: SocialAccount
     var onEdit: () -> Void
+    private var accessibility: AccountRowAccessibility {
+        AccountRowAccessibility(account: account, detail: store.accountDetail(account), interval: store.refreshInterval)
+    }
     var body: some View {
-        Group {
-            if account.platform == .github {
-                Button { store.openAccountDetail(account) } label: { rowContent }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(L10n.text("Repositories anzeigen"))
-            } else {
-                rowContent
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                if account.platform == .github {
+                    Button { store.openAccountDetail(account) } label: { rowContent }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(L10n.text("Repositories anzeigen"))
+                } else if account.platform.supportsLatestPost {
+                    Button { store.openAccountDetail(account) } label: { rowContent }
+                        .buttonStyle(.plain)
+                        .focusable()
+                        .onKeyPress(.return) { store.openAccountDetail(account); return .handled }
+                        .onKeyPress(.space) { store.openAccountDetail(account); return .handled }
+                        .accessibilityLabel(accessibility.label)
+                        .accessibilityHint(L10n.text(account.platform == .youtube ? "Video anzeigen" : "Post anzeigen"))
+                } else {
+                    rowContent
+                }
+            }
+            if accessibility.showsSignIn {
+                Button(L10n.text("Anmelden …")) { store.beginLogin(account) }
+                    .buttonStyle(.link).font(.system(size: 10)).disabled(store.isBusy)
+                    .padding(.leading, 68).padding(.bottom, 14)
             }
         }
+        .accessibilityElement(children: .contain)
         .contextMenu {
             if account.platform == .github {
                 Button(L10n.text("Repositories anzeigen")) { store.openAccountDetail(account) }
@@ -371,6 +419,9 @@ private struct AccountRow: View {
                 Button(L10n.text("Profil auf GitHub öffnen")) { if let url = URL(string: account.url) { NSWorkspace.shared.open(url) } }
                 Button(L10n.text("Account bearbeiten"), action: onEdit).disabled(store.isBusy || store.storageIssue != nil)
             } else {
+                if account.platform.supportsLatestPost {
+                    Button(L10n.text(account.platform == .youtube ? "Video anzeigen" : "Post anzeigen")) { store.openAccountDetail(account) }
+                }
                 if !account.isStatic, let url = URL(string: account.url) {
                     Button(L10n.text("Profil öffnen")) { NSWorkspace.shared.open(url) }
                 }
@@ -391,10 +442,6 @@ private struct AccountRow: View {
                 if account.platform == .github, store.repositoryCount(for: account.id) > 0 {
                     Text(L10n.text("%1$lld Repositories getrackt", Int64(store.repositoryCount(for: account.id))))
                         .font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
-                }
-                if !account.isStatic, account.platform != .github, account.lastStatus == .loginRequired && account.enabled {
-                    Button(L10n.text("Anmelden …")) { store.beginLogin(account) }
-                        .buttonStyle(.link).font(.system(size: 10)).disabled(store.isBusy)
                 }
             }
             Spacer(minLength: 12)
@@ -428,7 +475,7 @@ private struct AccountRow: View {
         .opacity(account.enabled || contrast == .increased ? 1 : 0.72)
         .contentShape(Rectangle())
         .overlay(alignment: .trailing) {
-            if account.platform == .github {
+            if account.platform.supportsAccountDetail {
                 Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
                     .foregroundStyle(.secondary).frame(width: 8).padding(.trailing, 4).accessibilityHidden(true)
             }

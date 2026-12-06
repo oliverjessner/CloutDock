@@ -1,0 +1,323 @@
+{
+  "recordedAt": "2026-12-06T14:18:21.605Z",
+  "fetcharyVersion": "3.1.1",
+  "runtime": "v26.13.1",
+  "method": "One installed public SDK capture per configured profile, returned unchanged through current CloutDock normalization.",
+  "currentSource": true,
+  "runningAppBundleChanged": false,
+  "userDatabaseAccessed": false,
+  "loginInvoked": false,
+  "sessionPersistenceInvoked": false,
+  "savedSessionScope": "Only the existing LinkedIn account/session configuration, read-only; session values and content hashes are not recorded.",
+  "diagnosticDeadlineMs": 60000,
+  "captures": [
+    {
+      "testedAt": "2026-12-06T14:20:46.087Z",
+      "platform": "instagram",
+      "useSession": false,
+      "durationMs": 10173,
+      "publicAPICallCount": 1,
+      "upstream": {
+        "status": 200,
+        "reason": null,
+        "error": null,
+        "captureMode": "browser",
+        "postCount": 12,
+        "datedPostCount": 0,
+        "captionPostCount": 12,
+        "imagePostCount": 12,
+        "videoPostCount": 0
+      },
+      "cloutDock": {
+        "status": "available",
+        "errorCode": null,
+        "eligiblePostCount": 12,
+        "selected": {
+          "id": "DIlxZqqtvpT",
+          "publishedAt": null,
+          "captionAvailable": true,
+          "captionTruncated": false,
+          "imageCount": 1,
+          "videoCount": 0,
+          "previewURLCount": 0
+        }
+      },
+      "sessionUnchanged": null,
+      "ownedBrowsersStillAlive": 0
+    },
+    {
+      "testedAt": "2026-12-06T14:20:55.020Z",
+      "platform": "tiktok",
+      "useSession": false,
+      "durationMs": 8931,
+      "publicAPICallCount": 1,
+      "upstream": {
+        "status": 200,
+        "reason": null,
+        "error": null,
+        "captureMode": "browser",
+        "postCount": 0,
+        "datedPostCount": 0,
+        "captionPostCount": 0,
+        "imagePostCount": 0,
+        "videoPostCount": 0
+      },
+      "cloutDock": {
+        "status": "empty",
+        "errorCode": null,
+        "eligiblePostCount": 0,
+        "selected": null
+      },
+      "sessionUnchanged": null,
+      "ownedBrowsersStillAlive": 0
+    },
+    {
+      "testedAt": "2026-12-06T14:21:04.644Z",
+      "platform": "threads",
+      "useSession": false,
+      "durationMs": 9624,
+      "publicAPICallCount": 1,
+      "upstream": {
+        "status": 200,
+        "reason": null,
+        "error": null,
+        "captureMode": "browser",
+        "postCount": 5,
+        "datedPostCount": 4,
+        "captionPostCount": 4,
+        "imagePostCount": 0,
+        "videoPostCount": 0
+      },
+      "cloutDock": {
+        "status": "available",
+        "errorCode": null,
+        "eligiblePostCount": 5,
+        "selected": {
+          "id": "Dgm_bfHCO2f",
+          "publishedAt": "2026-12-06T13:44:42.000Z",
+          "captionAvailable": true,
+          "captionTruncated": false,
+          "imageCount": 0,
+          "videoCount": 0,
+          "previewURLCount": 0
+        }
+      },
+      "sessionUnchanged": null,
+      "ownedBrowsersStillAlive": 0
+    },
+    {
+      "testedAt": "2026-12-06T14:21:12.452Z",
+      "platform": "x",
+      "useSession": false,
+      "durationMs": 7807,
+      "publicAPICallCount": 1,
+      "upstream": {
+        "status": 200,
+        "reason": null,
+        "error": null,
+        "captureMode": "browser",
+        "postCount": 5,
+        "datedPostCount": 0,
+        "captionPostCount": 5,
+        "imagePostCount": 1,
+        "videoPostCount": 0
+      },
+      "cloutDock": {
+        "status": "available",
+        "errorCode": null,
+        "eligiblePostCount": 5,
+        "selected": {
+          "id": "2120123423468708221",
+          "publishedAt": null,
+          "captionAvailable": true,
+          "captionTruncated": false,
+          "imageCount": 1,
+          "videoCount": 0,
+          "previewURLCount": 0
+        }
+      },
+      "sessionUnchanged": null,
+      "ownedBrowsersStillAlive": 0
+    },
+    {
+      "testedAt": "2026-12-06T14:18:25.758Z",
+      "platform": "linkedin",
+      "useSession": true,
+      "durationMs": 619,
+      "publicAPICallCount": 1,
+      "upstream": {
+        "status": 999,
+        "reason": "blocked",
+        "error": [
+          {
+            "name": "FetcharyFetchError",
+            "status": 999
+          }
+        ],
+        "captureMode": null,
+        "postCount": null,
+        "datedPostCount": null,
+        "captionPostCount": null,
+        "imagePostCount": null,
+        "videoPostCount": null
+      },
+      "cloutDock": {
+        "status": "blocked",
+        "errorCode": "latest_post_blocked",
+        "eligiblePostCount": null,
+        "selected": null
+      },
+      "sessionUnchanged": {
+        "contentUnchanged": true,
+        "sizeUnchanged": true,
+        "permissionsUnchanged": true,
+        "modificationTimeUnchanged": true
+      },
+      "ownedBrowsersStillAlive": 0
+    }
+  ],
+  "initialSetupAttempt": {
+    "capturedBeforeStableBuild": true,
+    "note": "Four local browser launch failures overlapped dependency/build preparation. They provided no platform result and were excluded from platform availability conclusions.",
+    "captures": [
+      {
+        "testedAt": "2026-12-06T14:18:22.979Z",
+        "platform": "instagram",
+        "useSession": false,
+        "durationMs": 1374,
+        "publicAPICallCount": 1,
+        "upstream": {
+          "status": null,
+          "reason": "browser_unavailable",
+          "error": [
+            {
+              "name": "FetcharyBrowserError",
+              "phase": "launch"
+            },
+            {
+              "name": "Error"
+            }
+          ],
+          "captureMode": null,
+          "postCount": null,
+          "datedPostCount": null,
+          "captionPostCount": null,
+          "imagePostCount": null,
+          "videoPostCount": null
+        },
+        "cloutDock": {
+          "status": "failed",
+          "errorCode": "latest_post_failed",
+          "eligiblePostCount": null,
+          "selected": null
+        },
+        "sessionUnchanged": null,
+        "ownedBrowsersStillAlive": 0
+      },
+      {
+        "testedAt": "2026-12-06T14:18:23.702Z",
+        "platform": "tiktok",
+        "useSession": false,
+        "durationMs": 723,
+        "publicAPICallCount": 1,
+        "upstream": {
+          "status": null,
+          "reason": "browser_unavailable",
+          "error": [
+            {
+              "name": "FetcharyBrowserError",
+              "phase": "launch"
+            },
+            {
+              "name": "Error"
+            }
+          ],
+          "captureMode": null,
+          "postCount": null,
+          "datedPostCount": null,
+          "captionPostCount": null,
+          "imagePostCount": null,
+          "videoPostCount": null
+        },
+        "cloutDock": {
+          "status": "failed",
+          "errorCode": "latest_post_failed",
+          "eligiblePostCount": null,
+          "selected": null
+        },
+        "sessionUnchanged": null,
+        "ownedBrowsersStillAlive": 0
+      },
+      {
+        "testedAt": "2026-12-06T14:18:24.533Z",
+        "platform": "threads",
+        "useSession": false,
+        "durationMs": 830,
+        "publicAPICallCount": 1,
+        "upstream": {
+          "status": null,
+          "reason": "browser_unavailable",
+          "error": [
+            {
+              "name": "FetcharyBrowserError",
+              "phase": "launch"
+            },
+            {
+              "name": "Error"
+            }
+          ],
+          "captureMode": null,
+          "postCount": null,
+          "datedPostCount": null,
+          "captionPostCount": null,
+          "imagePostCount": null,
+          "videoPostCount": null
+        },
+        "cloutDock": {
+          "status": "failed",
+          "errorCode": "latest_post_failed",
+          "eligiblePostCount": null,
+          "selected": null
+        },
+        "sessionUnchanged": null,
+        "ownedBrowsersStillAlive": 0
+      },
+      {
+        "testedAt": "2026-12-06T14:18:25.139Z",
+        "platform": "x",
+        "useSession": false,
+        "durationMs": 605,
+        "publicAPICallCount": 1,
+        "upstream": {
+          "status": null,
+          "reason": "browser_unavailable",
+          "error": [
+            {
+              "name": "FetcharyBrowserError",
+              "phase": "launch"
+            },
+            {
+              "name": "Error"
+            }
+          ],
+          "captureMode": null,
+          "postCount": null,
+          "datedPostCount": null,
+          "captionPostCount": null,
+          "imagePostCount": null,
+          "videoPostCount": null
+        },
+        "cloutDock": {
+          "status": "failed",
+          "errorCode": "latest_post_failed",
+          "eligiblePostCount": null,
+          "selected": null
+        },
+        "sessionUnchanged": null,
+        "ownedBrowsersStillAlive": 0
+      }
+    ]
+  },
+  "browserLaunchProbeAfterStableBuild": "passed",
+  "stableBuildRetestAt": "2026-12-06T14:20:35.913Z"
+}
