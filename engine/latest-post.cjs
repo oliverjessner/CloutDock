@@ -8,17 +8,15 @@ const POST_CAPABILITIES = Object.freeze({
   threads: Object.freeze({hosts: ['threads.com', 'www.threads.com', 'threads.net', 'www.threads.net'], media: ['cdninstagram.com', 'fbcdn.net']}),
   x: Object.freeze({hosts: ['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'], media: ['twimg.com']}),
   linkedin: Object.freeze({hosts: ['linkedin.com', 'www.linkedin.com'], media: ['licdn.com']}),
-  youtube: Object.freeze({hosts: ['youtube.com', 'www.youtube.com'], media: ['ytimg.com']}),
+  youtube: Object.freeze({hosts: ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com'], media: ['ytimg.com']}),
 });
-// Fetchary scopes each selector to its first matching element. Scope the whole
-// channel uploads grid, not a single thumbnail, and exclude other shelves.
-const YOUTUBE_UPLOADS_SELECTOR = 'ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer, ytd-browse[page-subtype="channels"] ytd-grid-renderer';
 const SOURCES = new Set(['link', 'embedded-json', 'json-ld']);
 const MAX_TEXT = 32_000;
 const MAX_MEDIA = 20;
 const MAX_POSTS = 10_000;
 const invalidPosts = () => new BridgeError('latest_post_failed', 'Der Post konnte nicht geladen werden.');
 const blockedPosts = () => new BridgeError('latest_post_blocked', 'Die Plattform hat den Post-Zugriff eingeschränkt.');
+const unavailablePosts = () => new BridgeError('latest_post_unavailable', 'Die Plattform hat keine auswertbaren Post-Daten geliefert.');
 
 function supportsPosts(platform) { return typeof platform === 'string' && Object.hasOwn(POST_CAPABILITIES, platform); }
 
@@ -118,33 +116,73 @@ function youtubeChannelKey(value, videosPage = false) {
   return null;
 }
 
-function youtubeVideosURL(account) {
-  if (!youtubeChannelKey(account.url)) throw invalidPosts();
-  const url = new URL(account.url);
-  url.pathname = `${url.pathname.replace(/\/+$/, '')}/videos`;
-  url.search = ''; url.hash = '';
-  return url.href;
+function youtubeAuthorKey(value) {
+  if (typeof value !== 'string' || value.length > 128) return null;
+  const author = value.trim();
+  if (/^channel\/[A-Za-z0-9_.-]+$/.test(author)) return author;
+  if (/^(?:c|user)\/[\p{L}\p{N}\p{M}._·-]+$/u.test(author)) return author.toLowerCase();
+  if (/^@?[\p{L}\p{N}\p{M}._·-]+$/u.test(author)) return author.replace(/^@/, '').toLowerCase();
+  return null;
 }
 
-function selectYouTubeVideo(account, result) {
+function youtubeCaptureRows(account, result) {
   const channelKey = youtubeChannelKey(account.url);
-  if (!channelKey || !result || result.type !== 'videos') throw invalidPosts();
+  if (!channelKey || !result || result.type !== 'posts') throw invalidPosts();
   if ([403, 429, 999].includes(result.status)) throw blockedPosts();
+  const finalKey = youtubeChannelKey(result.finalUrl) || youtubeChannelKey(result.finalUrl, true);
   if (!Number.isInteger(result.status) || result.status < 200 || result.status >= 400
-      || youtubeChannelKey(result.requestedUrl, true) !== channelKey
-      || youtubeChannelKey(result.finalUrl, true) !== channelKey) throw invalidPosts();
-  const rows = Array.isArray(result.data) ? result.data : Array.isArray(result.videos) ? result.videos : null;
+      || youtubeChannelKey(result.requestedUrl) !== channelKey || !finalKey) throw invalidPosts();
+  // An SDK-proven alias may change its form, but two conflicting handles or
+  // two different opaque channel IDs cannot describe the same profile.
+  if ((channelKey.startsWith('@') && finalKey.startsWith('@')
+      || channelKey.split('/')[0] === finalKey.split('/')[0]) && channelKey !== finalKey) throw invalidPosts();
+  const rows = Array.isArray(result.data) ? result.data : Array.isArray(result.posts) ? result.posts : null;
   if (!rows || rows.length > MAX_POSTS) throw invalidPosts();
+  return {rows, channelKey, finalKey};
+}
+
+function normalizedYouTubePost(account, row, capture) {
+  if (!row || row.platform !== 'youtube' || typeof row.id !== 'string') return null;
+  const identity = postIdentity(row.url, 'youtube');
+  const author = youtubeAuthorKey(row.author);
+  if (!identity || identity.id !== row.id || !author) return null;
+  const expected = youtubeAuthorKey(capture.channelKey);
+  // The new purpose-built SDK validates channel IDs and aliases against the
+  // requested profile before emitting a post. Independently match handles;
+  // opaque/legacy profiles retain that verified requested-profile provenance.
+  if (capture.channelKey.startsWith('@') && author !== expected) return null;
+  if (capture.finalKey.startsWith('@') && author !== youtubeAuthorKey(capture.finalKey)) return null;
+  if (capture.channelKey.startsWith('@') && capture.finalKey !== capture.channelKey
+      && !capture.finalKey.startsWith('channel/')) return null;
+  const text = normalizedText(row.text);
+  const isUploadTitle = row.source === 'embedded-json';
+  let title = isUploadTitle ? text.text?.slice(0, 1000) ?? null : null;
+  if (title && /[\uD800-\uDBFF]$/.test(title)) title = title.slice(0, -1);
+  return {id: identity.id, platform: 'youtube', url: identity.url, authorName: null, authorHandle: capture.channelKey,
+    title, text: isUploadTitle ? null : text.text, textTruncated: isUploadTitle ? false : text.textTruncated,
+    publishedAt: verifiedDate(row.publishedAt), media: normalizedMedia(row.media, 'youtube'),
+    source: SOURCES.has(row.source) ? row.source : null};
+}
+
+function enrichYouTubePost(account, candidate, discovery, detail) {
+  if (!candidate || !detail || detail.type !== 'posts' || !Number.isInteger(detail.status) || detail.status < 200 || detail.status >= 400) return candidate;
+  if (postIdentity(detail.requestedUrl, 'youtube')?.id !== candidate.id || postIdentity(detail.finalUrl, 'youtube')?.id !== candidate.id) return candidate;
+  const capture = youtubeCaptureRows(account, discovery);
+  const aliases = new Set([youtubeAuthorKey(capture.channelKey)]);
+  for (const row of capture.rows) if (row?.id === candidate.id && normalizedYouTubePost(account, row, capture)) aliases.add(youtubeAuthorKey(row.author));
+  const rows = Array.isArray(detail.data) ? detail.data : Array.isArray(detail.posts) ? detail.posts : [];
+  if (rows.length > MAX_POSTS) return candidate;
   for (const row of rows) {
-    // The uploads-page/grid capture establishes channel provenance. The API
-    // exposes no per-video author, date, title or poster; do not infer them.
-    if (!row || row.platform !== 'youtube' || row.source !== 'a' || row.originalAttribute !== 'href') continue;
-    const identity = postIdentity(row.url, 'youtube');
-    if (!identity) continue;
-    return {id: identity.id, platform: 'youtube', url: identity.url, authorName: null, authorHandle: channelKey,
-      text: null, textTruncated: false, publishedAt: null, media: [], source: 'link'};
+    if (row?.platform !== 'youtube' || row.id !== candidate.id || postIdentity(row.url, 'youtube')?.id !== candidate.id
+        || !aliases.has(youtubeAuthorKey(row.author))) continue;
+    const text = normalizedText(row.text);
+    const media = normalizedMedia(row.media, 'youtube');
+    return {...candidate,
+      ...(text.text && text.text !== candidate.title ? text : {}),
+      publishedAt: verifiedDate(row.publishedAt) ?? candidate.publishedAt,
+      media: media.length ? media : candidate.media};
   }
-  return null;
+  return candidate;
 }
 
 function normalizedText(value) {
@@ -171,26 +209,33 @@ function normalizePost(account, value) {
   if (identity.author && identity.author !== expectedAuthor) return null;
   const author = declaredAuthor || identity.author;
   if (!author || author !== expectedAuthor) return null;
+  return {id: identity.id, platform: account.platform,
+    url: account.platform === 'x' && !identity.author ? `https://x.com/${author}/status/${identity.id}` : identity.url,
+    authorName: null, authorHandle: author, title: null,
+    ...normalizedText(value.text), publishedAt: verifiedDate(value.publishedAt), media: normalizedMedia(value.media, account.platform),
+    source: SOURCES.has(value.source) ? value.source : null};
+}
+
+function normalizedMedia(values, platform) {
   const media = [];
-  for (const item of Array.isArray(value.media) ? value.media : []) {
+  for (const item of Array.isArray(values) ? values : []) {
     if (!item || !['image', 'video'].includes(item.type)) continue;
-    const url = safeMediaURL(item.url, account.platform);
+    const url = safeMediaURL(item.url, platform);
     if (!url || media.some(existing => existing.type === item.type && existing.url === url)) continue;
     // The public API still has no separate thumbnail field. Declared preview
     // images arrive as ordinary image media; never guess one from a video URL.
     media.push({type: item.type, url, previewURL: null});
     if (media.length === MAX_MEDIA) break;
   }
-  let url = identity.url;
-  if (account.platform === 'x' && !identity.author) url = `https://x.com/${author}/status/${identity.id}`;
-  return {id: identity.id, platform: account.platform, url, authorName: null, authorHandle: author,
-    ...normalizedText(value.text), publishedAt: verifiedDate(value.publishedAt), media,
-    source: SOURCES.has(value.source) ? value.source : null};
+  return media;
 }
 
 function selectLatestPost(account, result) {
   if (!supportsPosts(account.platform)) throw new BridgeError('unsupported_posts', 'Diese Plattform unterstützt noch keine Post-Extraktion.');
-  if (account.platform === 'youtube') return selectYouTubeVideo(account, result);
+  if (account.platform === 'youtube') {
+    const capture = youtubeCaptureRows(account, result);
+    return selectNormalizedPosts(capture.rows.map(row => normalizedYouTubePost(account, row, capture)));
+  }
   if (!result || typeof result !== 'object' || Array.isArray(result)
       || (typeof result.type === 'string' && result.type !== 'posts')) throw invalidPosts();
   if ([403, 429, 999].includes(result.status)) throw blockedPosts();
@@ -202,9 +247,16 @@ function selectLatestPost(account, result) {
     if (!final || !POST_CAPABILITIES[account.platform].hosts.includes(final.hostname)
         || final.pathname.replace(/\/+$/, '').toLowerCase() !== new URL(account.url).pathname.replace(/\/+$/, '').toLowerCase()) throw invalidPosts();
   }
+  const selected = selectNormalizedPosts(rows.map(row => normalizePost(account, row)));
+  // The public API has no TikTok availability/verified-empty field. An empty
+  // capture cannot prove an empty account and must not erase a valid cache.
+  if (account.platform === 'tiktok' && !selected) throw unavailablePosts();
+  return selected;
+}
+
+function selectNormalizedPosts(posts) {
   const unique = new Map();
-  for (const row of rows) {
-    const post = normalizePost(account, row);
+  for (const post of posts) {
     if (!post) continue;
     const key = `${post.platform}:${post.id}`;
     const previous = unique.get(key);
@@ -213,17 +265,18 @@ function selectLatestPost(account, result) {
       // Enrich an existing identity without letting the duplicate's position
       // make a pinned post appear newer than a different dated post.
       previous.publishedAt ||= post.publishedAt;
+      previous.title ||= post.title;
       if (!previous.text && post.text) { previous.text = post.text; previous.textTruncated = post.textTruncated; }
       if (!previous.media.length) previous.media = post.media;
       previous.source ||= post.source;
     }
   }
-  const posts = [...unique.values()];
+  const values = [...unique.values()];
   let newest = null;
-  for (const post of posts) {
+  for (const post of values) {
     if (post.publishedAt && (!newest || post.publishedAt > newest.publishedAt)) newest = post;
   }
-  return newest || posts[0] || null;
+  return newest || values[0] || null;
 }
 
-module.exports = {POST_CAPABILITIES, YOUTUBE_UPLOADS_SELECTOR, supportsPosts, safeMediaURL, postIdentity, verifiedDate, selectLatestPost, youtubeVideosURL};
+module.exports = {POST_CAPABILITIES, supportsPosts, safeMediaURL, postIdentity, verifiedDate, selectLatestPost, enrichYouTubePost};

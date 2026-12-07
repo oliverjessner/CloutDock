@@ -17,6 +17,7 @@ struct LatestPost: Identifiable, Equatable, Sendable {
     var id: String
     var platform: SocialPlatform
     var url: String
+    var title: String? = nil
     var authorName: String? = nil
     var authorHandle: String? = nil
     var text: String? = nil
@@ -28,6 +29,7 @@ struct LatestPost: Identifiable, Equatable, Sendable {
     func validated(for account: SocialAccount) throws -> LatestPost {
         guard account.platform.supportsLatestPost, platform == account.platform,
               !id.isEmpty, id.utf8.count <= 256, id.rangeOfCharacter(from: .controlCharacters) == nil,
+              title.map({ $0.utf16.count <= 1000 }) ?? true,
               authorName.map({ $0.utf16.count <= 200 }) ?? true, authorHandle.map({ $0.utf8.count <= 2048 }) ?? true,
               text.map({ $0.utf16.count <= 32_000 }) ?? true,
               source == nil || ["link", "embedded-json", "json-ld"].contains(source!),
@@ -50,13 +52,14 @@ enum LatestPostValidationError: Error { case invalidPost }
 
 extension LatestPost: Codable {
     private enum CodingKeys: String, CodingKey {
-        case id, platform, url, authorName, authorHandle, text, textTruncated, publishedAt, media, source
+        case id, platform, url, title, authorName, authorHandle, text, textTruncated, publishedAt, media, source
     }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decode(String.self, forKey: .id)
         platform = try values.decode(SocialPlatform.self, forKey: .platform)
         url = try values.decode(String.self, forKey: .url)
+        title = try values.decodeIfPresent(String.self, forKey: .title)
         authorName = try values.decodeIfPresent(String.self, forKey: .authorName)
         authorHandle = try values.decodeIfPresent(String.self, forKey: .authorHandle)
         text = try values.decodeIfPresent(String.self, forKey: .text)
@@ -71,6 +74,7 @@ extension LatestPost: Codable {
     func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(id, forKey: .id); try values.encode(platform, forKey: .platform); try values.encode(url, forKey: .url)
+        try values.encodeIfPresent(title, forKey: .title)
         try values.encodeIfPresent(authorName, forKey: .authorName); try values.encodeIfPresent(authorHandle, forKey: .authorHandle)
         try values.encodeIfPresent(text, forKey: .text); try values.encode(textTruncated, forKey: .textTruncated)
         try values.encode(media, forKey: .media); try values.encodeIfPresent(source, forKey: .source)

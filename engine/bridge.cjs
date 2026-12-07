@@ -3,7 +3,7 @@
 const path = require('node:path');
 const {BridgeError} = require('./bridge-error.cjs');
 const {validateRepository, canonicalRepositoryURL, discoverRepositories, RESERVED_OWNERS} = require('./github-repositories.cjs');
-const {supportsPosts, selectLatestPost, youtubeVideosURL, YOUTUBE_UPLOADS_SELECTOR} = require('./latest-post.cjs');
+const {supportsPosts, selectLatestPost, enrichYouTubePost} = require('./latest-post.cjs');
 
 const STATUSES = new Set(['available', 'partial', 'unavailable', 'unsupported', 'login_required', 'blocked', 'extraction_error']);
 const REASONS = new Set(['not_exposed', 'unsupported', 'identity_mismatch', 'login_required', 'blocked', 'extraction_error']);
@@ -249,14 +249,23 @@ async function runOperation(operation, request, { api, signal, emit = () => {}, 
   if (operation === 'fetch_latest_post') {
     if (!supportsPosts(account.platform)) throw new BridgeError('unsupported_posts', 'Diese Plattform unterstützt noch keine Post-Extraktion.');
     const youtube = account.platform === 'youtube';
-    const method = youtube ? 'extractVideos' : 'extractPosts';
-    if (typeof api?.[method] !== 'function') throw new BridgeError('engine_unavailable', 'Fetchary unterstützt diese Extraktion noch nicht.');
+    if (typeof api?.extractPosts !== 'function') throw new BridgeError('engine_unavailable', 'Fetchary unterstützt diese Extraktion noch nicht.');
     try {
       signal?.throwIfAborted();
-      const result = await abortable(api[method](youtube ? youtubeVideosURL(account) : account.url,
-        {...extractionOptions(account, {sessionDir, signal, launchBrowser}),
-          ...(youtube ? {includeSelectors: [YOUTUBE_UPLOADS_SELECTOR]} : {})}), signal);
-      return {type: 'latest_post', accountId: account.id, post: selectLatestPost(account, result), fetchedAt: now().toISOString()};
+      const options = extractionOptions(account, {sessionDir, signal, launchBrowser});
+      const result = await abortable(api.extractPosts(account.url, options), signal);
+      let post = selectLatestPost(account, result);
+      if (youtube && post) {
+        try {
+          signal?.throwIfAborted();
+          const detail = await abortable(api.extractPosts(post.url, options), signal);
+          post = enrichYouTubePost(account, post, result, detail);
+        } catch (error) {
+          if (signal?.aborted || errorChain(error).some(item => item.name === 'AbortError' || ['cancelled', 'deadline'].includes(item.code))) throw error;
+          // Optional watch metadata must not discard the verified channel card.
+        }
+      }
+      return {type: 'latest_post', accountId: account.id, post, fetchedAt: now().toISOString()};
     } catch (error) {
       const failure = classifyError(error, signal);
       if (failure.reason === 'cancelled') throw new BridgeError('cancelled', 'Vorgang abgebrochen.');

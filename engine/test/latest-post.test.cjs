@@ -6,7 +6,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const {runOperation, BridgeError} = require('../bridge.cjs');
-const {POST_CAPABILITIES, YOUTUBE_UPLOADS_SELECTOR, supportsPosts, safeMediaURL, postIdentity, verifiedDate, selectLatestPost, youtubeVideosURL} = require('../latest-post.cjs');
+const {POST_CAPABILITIES, supportsPosts, safeMediaURL, postIdentity, verifiedDate, selectLatestPost, enrichYouTubePost} = require('../latest-post.cjs');
 
 const account = {id: 'latest-post-fixture', platform: 'x', url: 'https://x.com/example', useSession: false};
 const request = {account, sessionDir: '/tmp/cloutdock-post-fixture'};
@@ -16,10 +16,13 @@ const post = (id = '123', changes = {}) => ({id, platform: 'x', url: `https://x.
 const select = rows => selectLatestPost(account, {data: rows});
 const youtubeAccount = {...account, platform: 'youtube', url: 'https://www.youtube.com/@example'};
 const videoID = 'AbCdeF_12-3';
-const video = (url = `https://www.youtube.com/watch?v=${videoID}`, changes = {}) =>
-  ({url, rawUrl: url, source: 'a', originalAttribute: 'href', platform: 'youtube', extension: null, contentType: null, ...changes});
-const videos = (rows, current = youtubeAccount, changes = {}) => ({type: 'videos', data: rows, status: 200,
-  requestedUrl: youtubeVideosURL(current), finalUrl: youtubeVideosURL(current), ...changes});
+const youtubePost = (changes = {}) => ({id: videoID, platform: 'youtube', url: `https://www.youtube.com/watch?v=${videoID}`,
+  rawUrl: `/watch?v=${videoID}`, author: 'example', text: 'Provided video title', publishedAt: null,
+  media: [{type: 'image', url: 'https://i.ytimg.com/declared-card.jpg'}], source: 'embedded-json', ...changes});
+const youtubePosts = (rows, current = youtubeAccount, changes = {}) => ({type: 'posts', data: rows, status: 200,
+  requestedUrl: current.url, finalUrl: `${current.url}/videos`, ...changes});
+const youtubeDetail = (rows, changes = {}) => ({type: 'posts', data: rows, status: 200,
+  requestedUrl: `https://www.youtube.com/watch?v=${videoID}`, finalUrl: `https://www.youtube.com/watch?v=${videoID}`, ...changes});
 
 test('newest dated post wins unsorted extraction order and an older pinned post', () => {
   const result = select([post('1', {publishedAt: '2026-01-01T10:00:00Z', pinned: true}),
@@ -194,89 +197,207 @@ test('cancellation and overall deadlines stop post extraction without starting a
   }
 });
 
-test('YouTube watch and Shorts links normalize to one safe video identity without invented metadata', () => {
+test('YouTube channel posts preserve declared titles and previews while canonicalizing watch and Shorts identities', () => {
   for (const url of [`https://www.youtube.com/watch?v=${videoID}&feature=shared#tracking`, `https://www.youtube.com/shorts/${videoID}`]) {
-    const result = selectLatestPost(youtubeAccount, videos([video(url), video()]));
+    const result = selectLatestPost(youtubeAccount, youtubePosts([youtubePost({url}), youtubePost()]));
     assert.equal(result.id, videoID); assert.equal(result.url, `https://www.youtube.com/watch?v=${videoID}`);
-    assert.equal(result.authorHandle, '@example'); assert.equal(result.source, 'link');
-    assert.equal(result.text, null); assert.equal(result.publishedAt, null); assert.deepEqual(result.media, []);
+    assert.equal(result.authorHandle, '@example'); assert.equal(result.source, 'embedded-json');
+    assert.equal(result.title, 'Provided video title'); assert.equal(result.text, null); assert.equal(result.publishedAt, null);
+    assert.deepEqual(result.media, [{type: 'image', url: 'https://i.ytimg.com/declared-card.jpg', previewURL: null}]);
   }
+  const sparse = selectLatestPost(youtubeAccount, youtubePosts([youtubePost({text: null, media: []})]));
+  assert.equal(sparse.title, null); assert.equal(sparse.text, null); assert.equal(sparse.publishedAt, null); assert.deepEqual(sparse.media, []);
+  assert.equal(selectLatestPost(youtubeAccount, youtubePosts([])), null);
+  const bounded = selectLatestPost(youtubeAccount, youtubePosts([youtubePost({text: 'a'.repeat(999) + '😀remaining'})]));
+  assert.equal(bounded.title.length, 999, 'a bounded title cannot contain half of a surrogate pair');
 });
 
-test('YouTube videos require the same requested and final channel uploads page and exclude embeds or media wrappers', () => {
+test('YouTube channel posts require SDK provenance, matching account handles and validated video identities', () => {
   for (const changes of [{requestedUrl: undefined}, {finalUrl: undefined}, {finalUrl: 'https://www.youtube.com/@foreign/videos'},
-    {finalUrl: 'https://www.youtube.com/@example/shorts'}, {requestedUrl: 'https://www.youtube.com/@foreign/videos'}]) {
-    assert.throws(() => selectLatestPost(youtubeAccount, videos([video()], youtubeAccount, changes)), {code: 'latest_post_failed'});
+    {finalUrl: 'https://www.youtube.com/@example/shorts'}, {requestedUrl: 'https://www.youtube.com/@foreign'}, {type: 'videos'}]) {
+    assert.throws(() => selectLatestPost(youtubeAccount, youtubePosts([youtubePost()], youtubeAccount, changes)), {code: 'latest_post_failed'});
   }
-  for (const candidate of [video(`https://www.youtube.com/embed/${videoID}`, {source: 'iframe', originalAttribute: 'src'}),
-    video(`https://www.youtube-nocookie.com/embed/${videoID}`), video('https://video.example/movie.mp4'),
-    video(`https://www.youtube.com/watch?v=${videoID}&v=ZyXwvU_98-7`), video('https://www.youtube.com/watch?v=short'),
-    video(undefined, {source: 'json-ld', originalAttribute: 'url'})]) {
-    assert.equal(selectLatestPost(youtubeAccount, videos([candidate])), null);
+  for (const changes of [{url: `https://www.youtube.com/embed/${videoID}`}, {url: `https://www.youtube-nocookie.com/embed/${videoID}`},
+    {url: 'https://video.example/movie.mp4'}, {url: `https://www.youtube.com/watch?v=${videoID}&v=ZyXwvU_98-7`},
+    {url: 'https://www.youtube.com/watch?v=short'}, {id: 'ZyXwvU_98-7'}, {author: 'foreign'}, {author: null}, {platform: 'x'}]) {
+    assert.equal(selectLatestPost(youtubeAccount, youtubePosts([youtubePost(changes)])), null);
   }
+  for (const status of [403, 429, 999]) assert.throws(() => selectLatestPost(youtubeAccount,
+    youtubePosts([], youtubeAccount, {status})), {code: 'latest_post_blocked'});
+  const unknownMedia = selectLatestPost(youtubeAccount, youtubePosts([youtubePost({media: [
+    {type: 'image', url: 'https://i.ytimg.com.attacker.invalid/fake.jpg'}, {type: 'video', url: `https://www.youtube.com/watch?v=${videoID}`} ]})]));
+  assert.deepEqual(unknownMedia.media, [], 'post wrappers and unknown image hosts cannot become playable media');
 });
 
-test('YouTube channel provenance preserves canonical profile forms, channel-ID case and decoded Unicode handles', () => {
-  for (const [profile, key] of [['@example', '@example'], ['channel/UCCaseSensitiveID', 'channel/UCCaseSensitiveID'],
-    ['c/example', 'c/example'], ['user/example', 'user/example'], ['@k%C3%B6ln', '@köln']]) {
+test('YouTube requested channel keys preserve channel-ID case, profile forms and decoded Unicode handles', () => {
+  for (const [profile, key, author] of [['@example', '@example', 'example'], ['channel/UCCaseSensitiveID', 'channel/UCCaseSensitiveID', 'example'],
+    ['c/example', 'c/example', 'example'], ['user/example', 'user/example', 'example'], ['@k%C3%B6ln', '@köln', 'köln']]) {
     const current = {...youtubeAccount, url: `https://www.youtube.com/${profile}`};
-    assert.equal(selectLatestPost(current, videos([video()], current)).authorHandle, key);
-    assert.equal(youtubeVideosURL(current), `${current.url}/videos`);
+    assert.equal(selectLatestPost(current, youtubePosts([youtubePost({author})], current)).authorHandle, key);
   }
-  const current = {...youtubeAccount, url: 'https://www.youtube.com/channel/UCCaseSensitiveID'};
-  assert.throws(() => selectLatestPost(current, videos([video()], current,
-    {finalUrl: 'https://www.youtube.com/channel/uccasesensitiveid/videos'})), {code: 'latest_post_failed'});
+  for (const [profile, foreign] of [['channel/UCCaseSensitiveID', 'channel/uccasesensitiveid'],
+    ['c/example', 'c/foreign'], ['user/example', 'user/foreign']]) {
+    const current = {...youtubeAccount, url: `https://www.youtube.com/${profile}`};
+    assert.throws(() => selectLatestPost(current, youtubePosts([youtubePost()], current,
+      {finalUrl: `https://www.youtube.com/${foreign}/videos`})), {code: 'latest_post_failed'});
+  }
+  const opaque = {...youtubeAccount, url: 'https://www.youtube.com/channel/UCCaseSensitiveID'};
+  assert.equal(selectLatestPost(opaque, youtubePosts([youtubePost()], opaque,
+    {finalUrl: 'https://www.youtube.com/@foreign/videos'})), null, 'redirected handle and emitted author cannot conflict');
 });
 
-test('YouTube detail requests invoke only extractVideos once with the uploads-grid scope and preserve session configuration', async () => {
+test('YouTube detail requests use rich extractPosts with at most one selected watch enrichment and unchanged session options', async () => {
   for (const useSession of [false, true]) {
-    let calls = 0;
+    const calls = [];
     const result = await runOperation('fetch_latest_post', {...request, account: {...youtubeAccount, useSession}}, {api: {
-      extractPosts() { assert.fail('YouTube must not invoke the unsupported posts API'); },
-      async extractVideos(url, options) {
-        calls++; assert.equal(url, `${youtubeAccount.url}/videos`);
-        assert.deepEqual(options.includeSelectors, [YOUTUBE_UPLOADS_SELECTOR]);
-        assert.equal(options.insecure, false); assert.equal(options.timeout, 30_000);
+      extractVideos() { assert.fail('YouTube details must use the rich post API'); },
+      async extractPosts(url, options) {
+        calls.push(url); assert.equal(options.insecure, false); assert.equal(options.timeout, 30_000);
+        assert.equal('includeSelectors' in options, false, 'the purpose-built SDK requires its embedded metadata context');
         assert.equal('session' in options, useSession);
-        return videos([video()]);
+        if (useSession) { assert.equal(options.session, `cloutdock-${youtubeAccount.id}`); assert.equal(options.sessionDir, request.sessionDir); }
+        return calls.length === 1 ? youtubePosts([youtubePost(), youtubePost({id: 'ZyXwvU_98-7', url: 'https://www.youtube.com/watch?v=ZyXwvU_98-7'})])
+          : youtubeDetail([youtubePost({text: 'Actual watch description', publishedAt: '2026-12-01T10:00:00Z',
+            media: [{type: 'image', url: 'https://i.ytimg.com/declared-watch.jpg'}]})]);
       },
     }});
-    assert.equal(calls, 1); assert.equal(result.type, 'latest_post'); assert.equal(result.post.platform, 'youtube');
+    assert.deepEqual(calls, [youtubeAccount.url, `https://www.youtube.com/watch?v=${videoID}`]);
+    assert.equal(result.post.title, 'Provided video title'); assert.equal(result.post.text, 'Actual watch description');
+    assert.equal(result.post.publishedAt, '2026-12-01T10:00:00.000Z'); assert.equal(result.post.authorHandle, '@example');
+    assert.equal(result.post.media[0].url, 'https://i.ytimg.com/declared-watch.jpg');
   }
   let followerCalls = 0;
   const followers = await runOperation('fetch', {...request, account: youtubeAccount}, {api: {
-    extractVideos() { assert.fail('Follower refresh must not fetch videos'); },
+    extractPosts() { assert.fail('Follower refresh must not fetch posts'); },
     async extractSocialInsights() { followerCalls++; return {data: {platform: 'youtube', kind: 'channel', status: 'available',
       metrics: {subscribers: 123}, sources: {subscribers: {field: 'subscribers', approximate: false}}}}; },
   }});
   assert.equal(followerCalls, 1); assert.equal(followers.metric, 'subscribers'); assert.equal(followers.count, 123);
 });
 
+test('optional YouTube watch enrichment rejects foreign identities and keeps the verified channel card on failure', async () => {
+  const discovery = youtubePosts([youtubePost()]);
+  const candidate = selectLatestPost(youtubeAccount, discovery);
+  const foreignID = 'ZyXwvU_98-7';
+  for (const detail of [youtubeDetail([youtubePost({author: 'foreign'})]), youtubeDetail([youtubePost({id: foreignID})]),
+    youtubeDetail([youtubePost()], {requestedUrl: `https://www.youtube.com/watch?v=${foreignID}`}),
+    youtubeDetail([youtubePost()], {finalUrl: 'https://www.youtube.com/@example'}), youtubeDetail([], {status: 429}),
+    {type: 'videos', data: []}]) assert.deepEqual(enrichYouTubePost(youtubeAccount, candidate, discovery, detail), candidate);
+  const duplicateTitle = enrichYouTubePost(youtubeAccount, candidate, discovery,
+    youtubeDetail([youtubePost({publishedAt: '2026-12-01', media: []})]));
+  assert.equal(duplicateTitle.text, null); assert.equal(duplicateTitle.publishedAt, null);
+  assert.deepEqual(duplicateTitle.media, candidate.media);
+  for (const failure of [new Error('PRIVATE watch details'), Object.assign(new Error('PRIVATE'), {status: 999})]) {
+    let calls = 0;
+    const result = await runOperation('fetch_latest_post', {...request, account: youtubeAccount}, {api: {async extractPosts() {
+      if (++calls === 1) return discovery;
+      throw failure;
+    }}});
+    assert.equal(calls, 2); assert.deepEqual(result.post, candidate);
+  }
+});
+
+test('YouTube cancellation and overall deadline during optional watch metadata propagate instead of returning stale success', async () => {
+  for (const [reason, code] of [['cancelled', 'cancelled'], ['deadline', 'latest_post_timeout']]) {
+    const controller = new AbortController(); let calls = 0;
+    await assert.rejects(runOperation('fetch_latest_post', {...request, account: youtubeAccount}, {signal: controller.signal,
+      api: {async extractPosts() {
+        if (++calls === 1) return youtubePosts([youtubePost()]);
+        controller.abort(new BridgeError(reason, 'PRIVATE optional metadata failure'));
+        return new Promise(() => {});
+      }}}), {code});
+    assert.equal(calls, 2);
+  }
+});
+
+test('TikTok captures without an eligible own post are unavailable rather than a verified empty account', async () => {
+  const current = {...account, platform: 'tiktok', url: 'https://www.tiktok.com/@example'};
+  for (const rows of [[], [{...post(), platform: 'tiktok', url: 'https://www.tiktok.com/@foreign/video/123', author: 'foreign'}]]) {
+    let calls = 0;
+    await assert.rejects(runOperation('fetch_latest_post', {...request, account: {...current, useSession: true}}, {api: {async extractPosts(_url, options) {
+      calls++; assert.equal(options.session, `cloutdock-${current.id}`); assert.equal(options.sessionDir, request.sessionDir);
+      return {type: 'posts', status: 200, requestedUrl: current.url, finalUrl: current.url, data: rows};
+    }}}), failure => failure.code === 'latest_post_unavailable' && !failure.message.includes('foreign'));
+    assert.equal(calls, 1, 'unavailable content must not trigger unproven video or access retries');
+  }
+});
+
 let fetchary;
 try { fetchary = require('fetchary'); } catch (error) { if (error.code !== 'MODULE_NOT_FOUND') throw error; }
 const installedAPI = {skip: fetchary ? false : 'Run npm ci to install Fetchary for its public post API integration check.'};
-
-test('the installed extractVideos API restricts YouTube discovery to the channel uploads grid before normalization', installedAPI, async () => {
-  const foreignID = 'ZyXwvU_98-7';
-  let upstream, calls = 0;
-  const result = await runOperation('fetch_latest_post', {...request, account: youtubeAccount}, {api: {async extractVideos(url, options) {
-    calls++;
-    upstream = await fetchary.extractVideos(url, {...options, mode: 'http',
-      lookup: async () => [{address: '93.184.216.34', family: 4}],
-      fetch: async target => { assert.equal(target, `${youtubeAccount.url}/videos`); return new Response(
-        '<html><body><ytd-browse page-subtype="channels"><ytd-rich-grid-renderer>'
-        + `<a href="/watch?v=${videoID}">Owned upload</a><a href="/watch?v=${videoID}">Duplicate thumbnail</a>`
-        + `<iframe src="https://www.youtube.com/embed/${foreignID}"></iframe></ytd-rich-grid-renderer>`
-        + `<section id="recommendations"><a href="/watch?v=${foreignID}">Outside recommendation</a></section>`
-        + '</ytd-browse></body></html>', {headers: {'content-type': 'text/html'}}); },
-      launchBrowser() { assert.fail('YouTube public API fixture must not launch a browser'); },
+const youtubeChannelID = 'UC' + 'A'.repeat(22);
+const youtubeCard = (id = videoID, changes = {}) => ({videoRenderer: {videoId: id, title: {simpleText: 'Actual channel title'},
+  thumbnail: {thumbnails: [{url: 'https://i.ytimg.com/declared-card.jpg', width: 1280, height: 720}]},
+  navigationEndpoint: {watchEndpoint: {videoId: id}, commandMetadata: {webCommandMetadata: {url: `/watch?v=${id}`}}},
+  shortBylineText: {runs: [{text: 'Example', navigationEndpoint: {browseEndpoint: {browseId: youtubeChannelID, canonicalBaseUrl: '/@example'}}}]}, ...changes}});
+function youtubeChannelPayload(profile = '@example', cards = [youtubeCard()]) {
+  return {metadata: {channelMetadataRenderer: {externalId: youtubeChannelID,
+    channelUrl: `https://www.youtube.com/channel/${youtubeChannelID}`, vanityChannelUrl: 'https://www.youtube.com/@example',
+    ownerUrls: ['https://www.youtube.com/@example', `https://www.youtube.com/${profile}`]}},
+  contents: {twoColumnBrowseResultsRenderer: {tabs: [{tabRenderer: {selected: true,
+    endpoint: {commandMetadata: {webCommandMetadata: {url: `/${profile}/videos`}}, browseEndpoint: {browseId: youtubeChannelID}},
+    content: {richGridRenderer: {contents: cards.map(content => ({richItemRenderer: {content}}))}}}}]}}};
+}
+function youtubePlayerPayload(changes = {}) {
+  return {playabilityStatus: {status: 'OK'}, videoDetails: {videoId: videoID, channelId: youtubeChannelID,
+    title: 'Actual channel title', shortDescription: 'Actual watch description',
+    thumbnail: {thumbnails: [{url: 'https://i.ytimg.com/declared-watch.jpg', width: 1280, height: 720}]}},
+    microformat: {playerMicroformatRenderer: {externalVideoId: videoID, externalChannelId: youtubeChannelID,
+      canonicalUrl: `https://www.youtube.com/watch?v=${videoID}`, ownerProfileUrl: youtubeAccount.url,
+      publishDate: '2026-12-01T10:00:00Z', ...changes}}};
+}
+function youtubeFixtureAPI(channel, player, targets = []) {
+  return {async extractPosts(url, options) {
+    return fetchary.extractPosts(url, {...options, mode: 'http',
+      lookup: async host => { assert.equal(host, 'www.youtube.com'); return [{address: '93.184.216.34', family: 4}]; },
+      fetch: async target => { targets.push(target); const payload = target.includes('/watch?') ? player : channel;
+        return new Response(`<html><body><script type="application/json">${JSON.stringify(payload)}</script></body></html>`,
+          {headers: {'content-type': 'text/html'}}); },
+      launchBrowser() { assert.fail('YouTube public API fixtures must not launch a browser'); },
     });
-    return upstream;
-  }}});
-  assert.equal(calls, 1); assert.equal(result.post.id, videoID);
-  assert.equal(upstream.data.some(row => row.source === 'a' && row.url.includes(foreignID)), false);
-  assert.equal(upstream.data.some(row => row.source === 'iframe'), true, 'the adapter must independently reject embedded videos even within the grid');
-  assert.deepEqual(result.post.media, []); assert.equal(result.post.publishedAt, null);
+  }};
+}
+
+test('the installed rich YouTube API captures the Videos tab and exposes actual title, description, absolute date and preview', installedAPI, async () => {
+  const channel = youtubeChannelPayload();
+  channel.contents.twoColumnBrowseResultsRenderer.tabs[0].tabRenderer.content.richGridRenderer.contents.push({
+    richItemRenderer: {content: youtubeCard('ZyXwvU_98-7', {shortBylineText: {runs: [{text: 'Foreign', navigationEndpoint: {
+      browseEndpoint: {browseId: 'UC' + 'B'.repeat(22), canonicalBaseUrl: '/@foreign'}}}]}})}});
+  channel.recommendations = youtubeCard('XyZabC_12-3');
+  const targets = [];
+  const result = await runOperation('fetch_latest_post', {...request, account: youtubeAccount},
+    {api: youtubeFixtureAPI(channel, youtubePlayerPayload(), targets)});
+  assert.deepEqual(targets, [`${youtubeAccount.url}/videos`, `https://www.youtube.com/watch?v=${videoID}`]);
+  assert.equal(result.post.id, videoID); assert.equal(result.post.title, 'Actual channel title');
+  assert.equal(result.post.text, 'Actual watch description'); assert.equal(result.post.publishedAt, '2026-12-01T10:00:00.000Z');
+  assert.deepEqual(result.post.media, [{type: 'image', url: 'https://i.ytimg.com/declared-watch.jpg', previewURL: null}]);
+});
+
+test('the installed YouTube API proves opaque and legacy channel aliases rather than requiring an unavailable public alias field', installedAPI, async () => {
+  for (const profile of [`channel/${youtubeChannelID}`, 'c/old-name', 'user/old-name']) {
+    const current = {...youtubeAccount, url: `https://www.youtube.com/${profile}`};
+    const targets = [];
+    const result = await runOperation('fetch_latest_post', {...request, account: current},
+      {api: youtubeFixtureAPI(youtubeChannelPayload(profile), youtubePlayerPayload(), targets)});
+    assert.equal(result.post.authorHandle, profile); assert.equal(result.post.title, 'Actual channel title');
+    assert.equal(result.post.text, 'Actual watch description'); assert.equal(targets.length, 2);
+  }
+  const foreign = youtubeChannelPayload(`channel/${youtubeChannelID}`);
+  foreign.metadata.channelMetadataRenderer.externalId = 'UC' + 'B'.repeat(22);
+  const result = await runOperation('fetch_latest_post', {...request, account: {...youtubeAccount,
+    url: `https://www.youtube.com/channel/${youtubeChannelID}`}}, {api: youtubeFixtureAPI(foreign, youtubePlayerPayload())});
+  assert.equal(result.post, null, 'contradictory owner metadata must not become an owned post');
+});
+
+test('the installed YouTube API keeps unknown calendar dates unknown and ignores foreign optional watch ownership', installedAPI, async () => {
+  const calendar = await runOperation('fetch_latest_post', {...request, account: youtubeAccount},
+    {api: youtubeFixtureAPI(youtubeChannelPayload(), youtubePlayerPayload({publishDate: '2026-12-01'}))});
+  assert.equal(calendar.post.publishedAt, null); assert.equal(calendar.post.title, 'Actual channel title');
+  const foreign = youtubePlayerPayload({ownerProfileUrl: 'https://www.youtube.com/@foreign'});
+  const result = await runOperation('fetch_latest_post', {...request, account: youtubeAccount},
+    {api: youtubeFixtureAPI(youtubeChannelPayload(), foreign)});
+  assert.equal(result.post.title, 'Actual channel title'); assert.equal(result.post.text, null);
+  assert.equal(result.post.media[0].url, 'https://i.ytimg.com/declared-card.jpg');
 });
 
 async function installedPostFixture(current, body) {

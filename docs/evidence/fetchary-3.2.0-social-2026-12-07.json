@@ -1,0 +1,597 @@
+{
+  "recordedAt": "2026-12-07T09:23:04.808Z",
+  "fetcharyVersion": "3.2.0",
+  "runtime": "v26.13.1",
+  "source": "Installed root dependency; no bundled app/build asserted",
+  "method": "One anonymous CloutDock adapter attempt per configured public profile; every actual public SDK call observed and its result returned unchanged to that same adapter. YouTube may enrich one selected video with one distinct watch-page SDK call.",
+  "configuredProfilesSource": "Read-only SQLite SELECT platform,url for TikTok/YouTube from current CloutDock account configuration",
+  "userDatabaseReadOnly": true,
+  "userDatabaseWritten": false,
+  "savedSessionsUsed": false,
+  "loginInvoked": false,
+  "cookiesImported": false,
+  "rawPayloadSaved": false,
+  "runningAppChanged": false,
+  "captures": [
+    {
+      "platform": "tiktok",
+      "profileURL": "https://www.tiktok.com/@oliverjessner",
+      "startedAt": "2026-12-07T09:23:04.810Z",
+      "sdkCalls": [
+        {
+          "platform": "tiktok",
+          "api": "extractPosts",
+          "url": "https://www.tiktok.com/@oliverjessner",
+          "startedAt": "2026-12-07T09:23:04.810Z",
+          "options": {
+            "mode": "auto",
+            "consent": "reject",
+            "timeout": 30000,
+            "insecure": false,
+            "cacheTtlMs": 0,
+            "profileRotation": "default",
+            "includeSelectors": []
+          },
+          "snapshots": [
+            {
+              "captureMode": "http",
+              "status": 200,
+              "requestedURL": "https://www.tiktok.com/@oliverjessner",
+              "finalURL": "https://www.tiktok.com/@oliverjessner",
+              "snapshotBytes": 379037,
+              "recognizedChallengeMarkup": false,
+              "consent": {
+                "detected": false,
+                "status": "not_detected"
+              },
+              "profileID": "notebook-1",
+              "profileData": {
+                "statusCode": 0,
+                "videoCount": 864,
+                "embeddedItemCount": 0
+              },
+              "ownPostAnchorCount": 0,
+              "postGridCount": 0
+            },
+            {
+              "captureMode": "browser",
+              "status": 200,
+              "requestedURL": "https://www.tiktok.com/@oliverjessner",
+              "finalURL": "https://www.tiktok.com/@oliverjessner",
+              "snapshotBytes": 495468,
+              "recognizedChallengeMarkup": false,
+              "consent": {
+                "detected": true,
+                "status": "handled"
+              },
+              "profileID": "notebook-1",
+              "profileData": {
+                "statusCode": 0,
+                "videoCount": 864,
+                "embeddedItemCount": 0
+              },
+              "ownPostAnchorCount": 0,
+              "postGridCount": 0
+            }
+          ],
+          "profileListResponses": [
+            {
+              "route": "profile_item_list",
+              "status": 200,
+              "bodyBytes": 0,
+              "contentType": "application/json",
+              "declaredLength": 0
+            },
+            {
+              "route": "profile_item_list",
+              "status": 200,
+              "bodyBytes": 0,
+              "contentType": "application/json",
+              "declaredLength": 0
+            }
+          ],
+          "result": {
+            "type": "posts",
+            "status": 200,
+            "captureMode": "browser",
+            "requestedURL": "https://www.tiktok.com/@oliverjessner",
+            "finalURL": "https://www.tiktok.com/@oliverjessner",
+            "consent": {
+              "detected": true,
+              "status": "handled"
+            },
+            "rowCount": 0,
+            "datedRowCount": 0,
+            "textRowCount": 0,
+            "mediaRowCount": 0,
+            "availableFields": [
+              "status"
+            ],
+            "rows": []
+          },
+          "durationMs": 11246
+        }
+      ],
+      "originalChannelResultReused": true,
+      "adapterChannelOptionsMatchCapture": true,
+      "error": [
+        {
+          "name": "BridgeError"
+        }
+      ],
+      "channelCaptureDurationMs": 11246,
+      "totalSDKDurationMs": 11246
+    },
+    {
+      "platform": "youtube",
+      "profileURL": "https://www.youtube.com/@oliverjessner",
+      "startedAt": "2026-12-07T09:23:16.057Z",
+      "sdkCalls": [
+        {
+          "platform": "youtube",
+          "api": "extractPosts",
+          "url": "https://www.youtube.com/@oliverjessner",
+          "startedAt": "2026-12-07T09:23:16.057Z",
+          "options": {
+            "mode": "auto",
+            "consent": "reject",
+            "timeout": 30000,
+            "insecure": false,
+            "cacheTtlMs": 0,
+            "profileRotation": "default",
+            "includeSelectors": []
+          },
+          "snapshots": [
+            {
+              "captureMode": "http",
+              "status": 200,
+              "requestedURL": "https://www.youtube.com/@oliverjessner",
+              "finalURL": "https://www.youtube.com/@oliverjessner/videos",
+              "snapshotBytes": 1165894,
+              "recognizedChallengeMarkup": false,
+              "consent": {
+                "detected": false,
+                "status": "not_detected"
+              },
+              "profileID": "notebook-2",
+              "channelOwners": [
+                {
+                  "externalID": "UCECkwCFUUK3IUphrl_KG04w",
+                  "title": "Oliver Jessner | Tech",
+                  "channelURL": "https://www.youtube.com/channel/UCECkwCFUUK3IUphrl_KG04w",
+                  "vanityURL": "http://www.youtube.com/@oliverjessner",
+                  "ownerURLs": [
+                    "http://www.youtube.com/@oliverjessner"
+                  ]
+                }
+              ]
+            }
+          ],
+          "profileListResponses": [],
+          "result": {
+            "type": "posts",
+            "status": 200,
+            "captureMode": "http",
+            "requestedURL": "https://www.youtube.com/@oliverjessner",
+            "finalURL": "https://www.youtube.com/@oliverjessner/videos",
+            "consent": {
+              "detected": false,
+              "status": "not_detected"
+            },
+            "rowCount": 13,
+            "datedRowCount": 0,
+            "textRowCount": 13,
+            "mediaRowCount": 13,
+            "availableFields": [
+              "status"
+            ],
+            "rows": [
+              {
+                "id": "4mwxAcGQjnI",
+                "url": "https://www.youtube.com/watch?v=4mwxAcGQjnI",
+                "platform": "youtube",
+                "author": "oliverjessner",
+                "source": "embedded-json",
+                "textPreview": "The Nintendo DSi is back?! This handheld is insane",
+                "textUTF16Length": 50,
+                "textPreviewTruncated": false,
+                "publishedAt": null,
+                "media": [
+                  {
+                    "type": "image",
+                    "host": "i.ytimg.com",
+                    "url": "https://i.ytimg.com/vi/4mwxAcGQjnI/hq720.jpg",
+                    "queryRemoved": true
+                  }
+                ]
+              },
+              {
+                "id": "7L4gAUMNXcs",
+                "url": "https://www.youtube.com/watch?v=7L4gAUMNXcs",
+                "platform": "youtube",
+                "author": "oliverjessner",
+                "source": "embedded-json",
+                "textPreview": "I just wanted Bluetooth – now I don't need a WaveBird anymore",
+                "textUTF16Length": 61,
+                "textPreviewTruncated": false,
+                "publishedAt": null,
+                "media": [
+                  {
+                    "type": "image",
+                    "host": "i.ytimg.com",
+                    "url": "https://i.ytimg.com/vi/7L4gAUMNXcs/hq720.jpg",
+                    "queryRemoved": true
+                  }
+                ]
+              },
+              {
+                "id": "ltPbU0pxsZg",
+                "url": "https://www.youtube.com/watch?v=ltPbU0pxsZg",
+                "platform": "youtube",
+                "author": "oliverjessner",
+                "source": "embedded-json",
+                "textPreview": "This handheld emulates PS2 & Switch – but how well?",
+                "textUTF16Length": 51,
+                "textPreviewTruncated": false,
+                "publishedAt": null,
+                "media": [
+                  {
+                    "type": "image",
+                    "host": "i.ytimg.com",
+                    "url": "https://i.ytimg.com/vi/ltPbU0pxsZg/hq720.jpg",
+                    "queryRemoved": true
+                  }
+                ]
+              },
+              {
+                "id": "oTYIzMPSBAw",
+                "url": "https://www.youtube.com/watch?v=oTYIzMPSBAw",
+                "platform": "youtube",
+                "author": "oliverjessner",
+                "source": "embedded-json",
+                "textPreview": "11 Games Later: Here's How Good the AYN Thor Battery Is",
+                "textUTF16Length": 55,
+                "textPreviewTruncated": false,
+                "publishedAt": null,
+                "media": [
+                  {
+                    "type": "image",
+                    "host": "i.ytimg.com",
+                    "url": "https://i.ytimg.com/vi/oTYIzMPSBAw/hq720.jpg",
+                    "queryRemoved": true
+                  }
+                ]
+              },
+              {
+                "id": "9cjiHuBgjEY",
+                "url": "https://www.youtube.com/watch?v=9cjiHuBgjEY",
+                "platform": "youtube",
+                "author": "oliverjessner",
+                "source": "embedded-json",
+                "textPreview": "I tested Razer's new webcam – and I was skeptical",
+                "textUTF16Length": 49,
+                "textPreviewTruncated": false,
+                "publishedAt": null,
+                "media": [
+                  {
+                    "type": "image",
+                    "host": "i.ytimg.com",
+                    "url": "https://i.ytimg.com/vi/9cjiHuBgjEY/hq720.jpg",
+                    "queryRemoved": true
+                  }
+                ]
+              },
+              {
+                "id": "R3GT-giK0Q8",
+                "url": "https://www.youtube.com/watch?v=R3GT-giK0Q8",
+                "platform": "youtube",
+                "author": "oliverjessner",
+                "source": "embedded-json",
+                "textPreview": "I think I found the Nintendo 4DS",
+                "textUTF16Length": 32,
+                "textPreviewTruncated": false,
+                "publishedAt": null,
+                "media": [
+                  {
+                    "type": "image",
+                    "host": "i.ytimg.com",
+                    "url": "https://i.ytimg.com/vi/R3GT-giK0Q8/hq720.jpg",
+                    "queryRemoved": true
+                  }
+                ]
+              },
+              {
+                "id": "O-Zsp6XxQx0",
+                "url": "https://www.youtube.com/watch?v=O-Zsp6XxQx0",
+                "platform": "youtube",
+                "author": "oliverjessner",
+                "source": "embedded-json",
+                "textPreview": "Why the EV debate is completely missing the point",
+                "textUTF16Length": 49,
+                "textPreviewTruncated": false,
+                "publishedAt": null,
+                "media": [
+                  {
+                    "type": "image",
+                    "host": "i.ytimg.com",
+                    "url": "https://i.ytimg.com/vi/O-Zsp6XxQx0/hq720.jpg",
+                    "queryRemoved": true
+                  }
+                ]
+              },
+              {
+                "id": "NFovc944r2g",
+                "url": "https://www.youtube.com/watch?v=NFovc944r2g",
+                "platform": "youtube",
+                "author": "oliverjessner",
+                "source": "embedded-json",
+                "textPreview": "The cash debate has completely spiraled out of control",
+                "textUTF16Length": 54,
+                "textPreviewTruncated": false,
+                "publishedAt": null,
+                "media": [
+                  {
+                    "type": "image",
+                    "host": "i.ytimg.com",
+                    "url": "https://i.ytimg.com/vi/NFovc944r2g/hq720.jpg",
+                    "queryRemoved": true
+                  }
+                ]
+              },
+              {
+                "id": "F5Y73AtPNP4",
+                "url": "https://www.youtube.com/watch?v=F5Y73AtPNP4",
+                "platform": "youtube",
+                "author": "oliverjessner",
+                "source": "embedded-json",
+                "textPreview": "Pokémon fans will either love or hate this headset",
+                "textUTF16Length": 50,
+                "textPreviewTruncated": false,
+                "publishedAt": null,
+                "media": [
+                  {
+                    "type": "image",
+                    "host": "i.ytimg.com",
+                    "url": "https://i.ytimg.com/vi/F5Y73AtPNP4/hq720.jpg",
+                    "queryRemoved": true
+                  }
+                ]
+              },
+              {
+                "id": "B0Zq6IUYuC0",
+                "url": "https://www.youtube.com/watch?v=B0Zq6IUYuC0",
+                "platform": "youtube",
+                "author": "oliverjessner",
+                "source": "embedded-json",
+                "textPreview": "I tested ALL Razer x Pokémon products",
+                "textUTF16Length": 37,
+                "textPreviewTruncated": false,
+                "publishedAt": null,
+                "media": [
+                  {
+                    "type": "image",
+                    "host": "i.ytimg.com",
+                    "url": "https://i.ytimg.com/vi/B0Zq6IUYuC0/hq720.jpg",
+                    "queryRemoved": true
+                  }
+                ]
+              },
+              {
+                "id": "LdqASLKrpU4",
+                "url": "https://www.youtube.com/watch?v=LdqASLKrpU4",
+                "platform": "youtube",
+                "author": "oliverjessner",
+                "source": "embedded-json",
+                "textPreview": "This mouse costs more than twice as much – can you even tell the difference?",
+                "textUTF16Length": 76,
+                "textPreviewTruncated": false,
+                "publishedAt": null,
+                "media": [
+                  {
+                    "type": "image",
+                    "host": "i.ytimg.com",
+                    "url": "https://i.ytimg.com/vi/LdqASLKrpU4/hq720.jpg",
+                    "queryRemoved": true
+                  }
+                ]
+              },
+              {
+                "id": "HvR13aJE2t8",
+                "url": "https://www.youtube.com/watch?v=HvR13aJE2t8",
+                "platform": "youtube",
+                "author": "oliverjessner",
+                "source": "embedded-json",
+                "textPreview": "DOES IT REALLY CLEAN THAT WELL?!",
+                "textUTF16Length": 32,
+                "textPreviewTruncated": false,
+                "publishedAt": null,
+                "media": [
+                  {
+                    "type": "image",
+                    "host": "i.ytimg.com",
+                    "url": "https://i.ytimg.com/vi/HvR13aJE2t8/hq720.jpg",
+                    "queryRemoved": true
+                  }
+                ]
+              },
+              {
+                "id": "ew0_s24bqN4",
+                "url": "https://www.youtube.com/watch?v=ew0_s24bqN4",
+                "platform": "youtube",
+                "author": "oliverjessner",
+                "source": "embedded-json",
+                "textPreview": "My first impression of the Galaxy S25 Ultra surprises me",
+                "textUTF16Length": 56,
+                "textPreviewTruncated": false,
+                "publishedAt": null,
+                "media": [
+                  {
+                    "type": "image",
+                    "host": "i.ytimg.com",
+                    "url": "https://i.ytimg.com/vi/ew0_s24bqN4/hq720.jpg",
+                    "queryRemoved": true
+                  }
+                ]
+              }
+            ]
+          },
+          "durationMs": 829
+        },
+        {
+          "platform": "youtube",
+          "api": "extractPosts",
+          "url": "https://www.youtube.com/watch?v=4mwxAcGQjnI",
+          "startedAt": "2026-12-07T09:27:08.327Z",
+          "options": {
+            "mode": "auto",
+            "consent": "reject",
+            "timeout": 30000,
+            "insecure": false,
+            "cacheTtlMs": 0,
+            "profileRotation": "default",
+            "includeSelectors": []
+          },
+          "snapshots": [
+            {
+              "captureMode": "http",
+              "status": 200,
+              "requestedURL": "https://www.youtube.com/watch?v=4mwxAcGQjnI",
+              "finalURL": "https://www.youtube.com/watch?v=4mwxAcGQjnI",
+              "snapshotBytes": 1570736,
+              "recognizedChallengeMarkup": false,
+              "consent": {
+                "detected": false,
+                "status": "not_detected"
+              },
+              "profileID": "notebook-3",
+              "channelOwners": []
+            }
+          ],
+          "profileListResponses": [],
+          "result": {
+            "type": "posts",
+            "status": 200,
+            "captureMode": "http",
+            "requestedURL": "https://www.youtube.com/watch?v=4mwxAcGQjnI",
+            "finalURL": "https://www.youtube.com/watch?v=4mwxAcGQjnI",
+            "consent": {
+              "detected": false,
+              "status": "not_detected"
+            },
+            "rowCount": 1,
+            "datedRowCount": 1,
+            "textRowCount": 1,
+            "mediaRowCount": 1,
+            "availableFields": [
+              "status"
+            ],
+            "rows": [
+              {
+                "id": "4mwxAcGQjnI",
+                "url": "https://www.youtube.com/watch?v=4mwxAcGQjnI",
+                "platform": "youtube",
+                "author": "oliverjessner",
+                "source": "embedded-json",
+                "textPreview": "Der Anbernic RG DS Plus im ersten Schnelltest: In diesem Video schauen wir uns den neuen Handheld vom Unboxing bis zum Emulatorentest genauer an. Wie gut ist der Anbernic RG DS Plus in der Praxis, wie funktioniert die Benutzeroberfläche und für wen lohnt sich das Gerät?\n\nWir starten mit dem Unboxing des Anbernic RG DS Plus und werfen anschließend einen Blick auf die UI und Bedienung. Danach teste ich verschiedene Emulatoren und Spiele, um herauszufinden, wie sich der Handheld beim Retro-Gaming schlägt.\n\nAußerdem geht es um die Ergonomie und Verarbeitung des Anbernic RG DS Plus, die technischen",
+                "textUTF16Length": 1577,
+                "textPreviewTruncated": true,
+                "publishedAt": "2026-09-30T16:46:18.000Z",
+                "media": [
+                  {
+                    "type": "image",
+                    "host": "i.ytimg.com",
+                    "url": "https://i.ytimg.com/vi/4mwxAcGQjnI/maxresdefault.jpg",
+                    "queryRemoved": false
+                  }
+                ]
+              }
+            ]
+          },
+          "durationMs": 783
+        }
+      ],
+      "originalChannelResultReused": true,
+      "adapterChannelOptionsMatchCapture": true,
+      "normalized": {
+        "type": "latest_post",
+        "post": {
+          "id": "4mwxAcGQjnI",
+          "url": "https://www.youtube.com/watch?v=4mwxAcGQjnI",
+          "platform": "youtube",
+          "author": "@oliverjessner",
+          "source": "embedded-json",
+          "textPreview": "Der Anbernic RG DS Plus im ersten Schnelltest: In diesem Video schauen wir uns den neuen Handheld vom Unboxing bis zum Emulatorentest genauer an. Wie gut ist der Anbernic RG DS Plus in der Praxis, wie funktioniert die Benutzeroberfläche und für wen lohnt sich das Gerät?\n\nWir starten mit dem Unboxing des Anbernic RG DS Plus und werfen anschließend einen Blick auf die UI und Bedienung. Danach teste ich verschiedene Emulatoren und Spiele, um herauszufinden, wie sich der Handheld beim Retro-Gaming schlägt.\n\nAußerdem geht es um die Ergonomie und Verarbeitung des Anbernic RG DS Plus, die technischen",
+          "textUTF16Length": 1577,
+          "textPreviewTruncated": true,
+          "publishedAt": "2026-09-30T16:46:18.000Z",
+          "media": [
+            {
+              "type": "image",
+              "host": "i.ytimg.com",
+              "url": "https://i.ytimg.com/vi/4mwxAcGQjnI/maxresdefault.jpg",
+              "queryRemoved": false
+            }
+          ]
+        },
+        "fetchedAt": "2026-12-07T09:27:09.110Z"
+      },
+      "channelCaptureDurationMs": 829,
+      "totalSDKDurationMs": 1612
+    }
+  ],
+  "sourceHashes": {
+    "engine/bridge.cjs": "83fb23cd194a1d6aac7fdb079ca1c8b0706b6326e198d5294a8006ffb10f9173",
+    "engine/latest-post.cjs": "6ae5aef8b862b549c73659748394ae6dfad0f7213ae498c3b3a50c980536c36f"
+  },
+  "sdkContract": {
+    "api": "extractPosts",
+    "platforms": [
+      "threads",
+      "x",
+      "instagram",
+      "tiktok",
+      "linkedin",
+      "youtube"
+    ],
+    "structuredPostFields": [
+      "id",
+      "url",
+      "rawUrl",
+      "platform",
+      "author",
+      "text",
+      "publishedAt",
+      "media",
+      "source"
+    ],
+    "availabilityEnumExposed": false,
+    "unavailableMetadataSemantics": "null",
+    "genericExtractVideosStillSparse": true,
+    "youtubeProfileTransport": "SDK selects the Videos tab for bare channel profile URLs; adapter need not inject a DOM selector"
+  },
+  "finishedAt": "2026-12-07T09:27:09.111Z",
+  "sourceUnchangedDuringCaptures": true,
+  "interpretation": {
+    "youtube": {
+      "selectedID": "4mwxAcGQjnI",
+      "actualChannelTitle": "The Nintendo DSi is back?! This handheld is insane",
+      "titleProvenance": "The original captured channel SDK row matching the normalized selected ID. The initial safe recorder omitted the adapter new title field; source assignment preserves this channel text as title, separately from the description.",
+      "descriptionUTF16Length": 1577,
+      "absoluteDate": "2026-09-30T16:46:18.000Z",
+      "imagePreviewCount": 1,
+      "discoveryCompleteness": "Partial channel discovery. Relative channel dates remained null; only the one selected watch page was enriched. This does not prove complete channel chronology."
+    },
+    "tiktok": {
+      "sdkDeliveredPosts": 0,
+      "profileReportedVideoCount": 864,
+      "bodyDelivery": "Both observed profile item-list responses were HTTP 200 application/json with Content-Length 0 and zero body bytes. No own DOM post grid/links or embedded items were present.",
+      "availability": "SDK 3.2.0 still exposes no post availability enum; an empty extraction does not establish an empty account.",
+      "adapterCodeSourceBased": "latest_post_unavailable",
+      "codeEvidenceLimit": "The actual adapter attempt threw BridgeError, but the safe error allowlist predates this new code and omitted the code property. The code above is verified from the current empty-TikTok adapter branch, not serialized from that Error.",
+      "retryPolicy": "One SDK call only; no fallback, baseline repetition, authentication import, or challenge interaction."
+    },
+    "rawObjectReuse": "Each original channel SDK result was retained only in process memory until the new adapter was ready, then returned unchanged to that adapter. Both adapter options matched the capture options. Only the distinct selected YouTube watch page added one SDK call.",
+    "evidenceTextAndURLPolicy": "textPreview truncation is an evidence-size limit, not application caption truncation. Media query parameters are omitted; non-YouTube-media paths are omitted. No raw HTML, headers, cookies, browser storage, or credential hashes are saved.",
+    "deploymentBoundary": "Verified against installed root Fetchary 3.2.0 and source adapter. No rebuilt/running/installed app update is asserted by this artifact."
+  }
+}

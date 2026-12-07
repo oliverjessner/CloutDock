@@ -202,10 +202,10 @@ final class LatestPostIntegrationTests: XCTestCase {
         try storage.save(SavedState(accounts: [account], latestPosts: [cache]))
         let store = AppStore(supportDirectory: directory)
         defer { store.shutdown() }
-        let settings: [[String: Any]] = [["errorCode": "latest_post_network"], ["errorCode": "latest_post_timeout"], ["errorCode": "latest_post_blocked"],
+        let settings: [[String: Any]] = [["errorCode": "latest_post_network"], ["errorCode": "latest_post_timeout"], ["errorCode": "latest_post_blocked"], ["errorCode": "latest_post_unavailable"],
             ["accountId": UUID().uuidString], ["omitPost": true],
             ["post": ["id": "1", "platform": "x", "url": "javascript:alert(1)", "media": []]]]
-        let expected: [LatestPostFailure] = [.network, .timeout, .blocked, .failed, .failed, .failed]
+        let expected: [LatestPostFailure] = [.network, .timeout, .blocked, .unavailable, .failed, .failed, .failed]
         for (index, behavior) in settings.enumerated() {
             try configure(["posts": [account.id: behavior]], in: directory)
             store.refreshLatestPost(account)
@@ -216,6 +216,41 @@ final class LatestPostIntegrationTests: XCTestCase {
             XCTAssertFalse(state.errorDescription?.contains("UNTRUSTED") ?? true)
             XCTAssertEqual(try storage.load().latestPosts, [cache])
             XCTAssertTrue(store.accounts[0].samples.isEmpty)
+        }
+    }
+
+    @MainActor
+    func testUnavailableTikTokExtractionPreservesEveryPriorCacheStateAndFollowerSchedule() async throws {
+        for previousState in 0..<3 {
+            let directory = try fixture(), storage = StatePersistence(directory: directory)
+            var account = SocialAccount(platform: .tiktok, url: "https://www.tiktok.com/@example")
+            account.samples = [AudienceSample(date: Date(), count: 15, metric: .followers, approximate: false)]
+            account.lastAttemptProducedCount = true
+            account.lastStatus = .available
+            let old = CachedLatestPost(accountID: account.id,
+                post: previousState == 0 ? LatestPost(id: "123", platform: .tiktok,
+                    url: "https://www.tiktok.com/@example/video/123", authorHandle: "example", text: "Cached caption") : nil,
+                checkedAt: Date().addingTimeInterval(-901))
+            let caches = previousState == 2 ? [] : [old]
+            let finished = Date().addingTimeInterval(-60)
+            try storage.save(SavedState(accounts: [account], lastRefreshFinishedAt: finished, latestPosts: caches))
+            try configure(["posts": [account.id: ["errorCode": "latest_post_unavailable"]]], in: directory)
+            let store = AppStore(supportDirectory: directory)
+            defer { store.shutdown() }
+            let next = store.nextRefreshAt
+            store.openAccountDetail(account)
+            try await waitFor { !store.isBusy }
+            let state = store.latestPostState(for: account.id)
+            XCTAssertEqual(state.error, .unavailable)
+            XCTAssertEqual(state.cache, caches.first)
+            XCTAssertEqual(store.latestPosts, caches)
+            XCTAssertEqual(try storage.load().latestPosts, caches)
+            XCTAssertEqual(store.accounts, [account])
+            XCTAssertEqual(store.total, 15)
+            XCTAssertEqual(store.lastRefreshFinishedAt, finished)
+            XCTAssertEqual(store.nextRefreshAt, next)
+            XCTAssertTrue(try storage.loadAttempts(accountID: account.id).isEmpty)
+            XCTAssertEqual(try events(in: directory).map(\.operation), ["fetch_latest_post"])
         }
     }
 
@@ -339,7 +374,9 @@ final class LatestPostIntegrationTests: XCTestCase {
         account.lastAttemptProducedCount = true
         account.lastStatus = .available
         let video: [String: Any] = ["id": "dQw4w9WgXcQ", "platform": "youtube",
-            "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "authorHandle": "@example", "media": [], "source": "link"]
+            "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "authorHandle": "@example", "title": "A real declared video title", "text": "A separately supplied description",
+            "publishedAt": "2026-01-02T03:04:05.000Z",
+            "media": [["type": "image", "url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"]], "source": "embedded-json"]
         try configure(["posts": [account.id: ["post": video]]], in: directory)
         try storage.save(SavedState(accounts: [account]))
         let store = AppStore(supportDirectory: directory)
@@ -350,9 +387,10 @@ final class LatestPostIntegrationTests: XCTestCase {
         try await waitFor { !store.isBusy }
         let cache = try XCTUnwrap(store.latestPostState(for: account.id).cache)
         XCTAssertEqual(cache.post?.url, "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
-        XCTAssertNil(cache.post?.publishedAt)
-        XCTAssertNil(cache.post?.text)
-        XCTAssertEqual(cache.post?.media, [])
+        XCTAssertEqual(cache.post?.title, "A real declared video title")
+        XCTAssertEqual(cache.post?.text, "A separately supplied description")
+        XCTAssertEqual(cache.post?.publishedAt, DisplayFormat.parseISO8601("2026-01-02T03:04:05.000Z"))
+        XCTAssertEqual(cache.post?.media.first?.url, "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg")
         XCTAssertEqual(store.accounts, [account])
         XCTAssertEqual(store.total, 42)
         XCTAssertEqual(try storage.load().latestPosts, [cache])

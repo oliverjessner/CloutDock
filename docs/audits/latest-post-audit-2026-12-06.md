@@ -182,3 +182,12 @@ CloutDock zeigt für den leeren TikTok-Befund jetzt „Keine TikTok-Posts verfü
 Nachweise: [YouTube-Scope und Videolinks](../evidence/youtube-videos-2026-12-06.json), [TikTok-SDK-/Transportvergleich und konkreter Upstream-Folgeauftrag](../evidence/tiktok-video-diagnosis-2026-12-06.json). Automatisierte Checks: 270 Node-Tests und 158 Swift-Tests vollständig grün; die 15 UI-/Lokalisierungschecks nach der letzten Textänderung ebenfalls grün. Keine Fetchary-Quellen oder Zugangsdaten wurden geändert.
 
 Die neu gebaute App wurde abschließend nativ geprüft: YouTube ist ein einzelner Account-Button mit „Video anzeigen“, der Abruf wartet korrekt hinter dem normalen Start-Refresh und die fertige Videokarte enthält `4mwxAcGQjnI` mit der validierten Watch-URL. Die fehlenden Metadaten bleiben ausdrücklich unbekannt. Die App läuft mit dieser YouTube-Ansicht weiter. [Native UI-/Cache-Prüfung](../evidence/youtube-ui-2026-12-06.json). Nach dem TikTok-Challenge-Signal wurde kein weiterer nativer TikTok-Postabruf ausgelöst.
+
+
+## Nachprüfung mit Fetchary 3.2.0 am 7. Dezember 2026
+
+Die auf 3.2.0 aktualisierte und neu gebaute App verwendet jetzt auch für YouTube `extractPosts`: Der Kanal liefert echte Titel und Vorschaubilder, ein gezielter Abruf des ausgewählten Videos ergänzt vorhandenen Text, Bild und absolute Veröffentlichungszeit. Die native Karte zeigt diese Felder; „Mehr anzeigen“/„Weniger anzeigen“ funktionieren. Der Begriff „Gefundenes Video“ bleibt erhalten, weil das Datum eines einzelnen angereicherten Kandidaten keine vollständige Kanalchronologie belegt.
+
+TikTok liefert auch in diesem SDK weiterhin keine Posts. CloutDock behandelt einen solchen Befund nun als `latest_post_unavailable` und erhält Cache und letzten erfolgreichen Zeitpunkt. Die native Fehleranzeige und der Profil-Link wurden geprüft. Der schreibgeschützte Datenbankvergleich nach Abschluss des Starts/YouTube-Abrufs und nach dem TikTok-Versuch zeigt exakt unveränderte Tabellen und Cachezeiten. Eine erfolgreiche Reparatur des TikTok-Zugriffs wird nicht behauptet.
+
+275 Node-Tests und 162 Swift-Tests bestanden; die anschließenden 15 UI-/Lokalisierungschecks ebenfalls. Nachweise: [SDK-Captures](../evidence/fetchary-3.2.0-social-2026-12-07.json), [native Oberfläche, Cache-Erhalt und Bundle-Abgleich](../evidence/fetchary-3.2.0-native-2026-12-07.json). Die aktualisierte App bleibt mit der YouTube-Ansicht geöffnet.

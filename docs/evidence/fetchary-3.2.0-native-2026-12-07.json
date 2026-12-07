@@ -1,0 +1,180 @@
+{
+  "recordedAt": "2026-12-07T09:36:38.818729+00:00",
+  "clientDate": "2026-12-07",
+  "versions": {
+    "cloutdock": "0.3.0",
+    "fetchary": "3.2.0"
+  },
+  "tests": {
+    "engine": {
+      "passed": 122,
+      "failed": 0,
+      "skipped": 0
+    },
+    "scripts": {
+      "passed": 153,
+      "failed": 0,
+      "skipped": 0
+    },
+    "swift": {
+      "passed": 162,
+      "failed": 0
+    },
+    "finalUIAndLocalization": {
+      "passed": 15,
+      "failed": 0
+    }
+  },
+  "native": {
+    "youtubeTitleImageDescriptionAndDateDisplayed": true,
+    "youtubeCaptionExpandAndCollapseWorked": true,
+    "youtubeFreshCacheReopenedWithoutSpinner": true,
+    "tiktokUnavailableErrorDisplayed": true,
+    "tiktokOriginalProfileActionDisplayed": true,
+    "leftAppRunningWithYouTubeDetail": true
+  },
+  "savedYouTubeMetadata": {
+    "id": "4mwxAcGQjnI",
+    "url": "https://www.youtube.com/watch?v=4mwxAcGQjnI",
+    "title": "The Nintendo DSi is back?! This handheld is insane",
+    "textUTF16": 1577,
+    "publishedAt": "2026-09-30T16:46:18.000Z",
+    "mediaCount": 1
+  },
+  "tiktokComparison": {
+    "before": {
+      "recordedAt": "2026-12-07T09:35:18.700585+00:00",
+      "tables": {
+        "accounts": {
+          "rows": 8,
+          "sha256": "1a7440a3cbefb9b91681621f09e50f562f3f23d6bb0ae4310eaa6740a7cdedb8"
+        },
+        "fetch_attempts": {
+          "rows": 668,
+          "sha256": "7309099fcd26eefb6a537b95db413b59c09364eadbe3ff4efcc4c8d414273883"
+        },
+        "latest_post_cache": {
+          "rows": 5,
+          "sha256": "376e88a703be05e3a41983692c4aa621a65065e9ca04e7e1dbd45f1530fd46d0"
+        },
+        "refresh_totals": {
+          "rows": 2,
+          "sha256": "126d141422a77ada9aac115112511aebaf98bc6f617425a4d5cff0cc6d73bb00"
+        },
+        "repository_refresh_totals": {
+          "rows": 2,
+          "sha256": "6fccdc5b136b0b9ec5f7399c63767d0424a864817a11285424dc316de480730d"
+        },
+        "repository_samples": {
+          "rows": 100,
+          "sha256": "d566236b5ffe4ba47d1dc9dcbc657341009c9251ef332e7ecc5113db688a5816"
+        },
+        "repository_settings": {
+          "rows": 1,
+          "sha256": "5e6b2ab8f5a862ceb048d82ffdd6e765928028dcd75098e392744a8a0f3c5080"
+        },
+        "samples": {
+          "rows": 629,
+          "sha256": "e1405b7a132d961d064ff78432d9c864b32c696936e0093f235cfdc3a9c8a279"
+        },
+        "settings": {
+          "rows": 1,
+          "sha256": "dbfda20dbab216d12c9b3072f8f62e05fb54c1049a1313516658a7e81c2d6e20"
+        },
+        "tracked_repositories": {
+          "rows": 8,
+          "sha256": "98535657297673374f4a54bd46f5f130d7bded5eae189d59157f0f27029bf759"
+        }
+      },
+      "tiktokCache": {
+        "exists": true,
+        "checkedAt": 818262666.7750001,
+        "postPresent": false
+      },
+      "youtube": {
+        "id": "4mwxAcGQjnI",
+        "url": "https://www.youtube.com/watch?v=4mwxAcGQjnI",
+        "title": "The Nintendo DSi is back?! This handheld is insane",
+        "textUTF16": 1577,
+        "publishedAt": "2026-09-30T16:46:18.000Z",
+        "mediaCount": 1
+      }
+    },
+    "after": {
+      "recordedAt": "2026-12-07T09:36:38.814776+00:00",
+      "tables": {
+        "accounts": {
+          "rows": 8,
+          "sha256": "1a7440a3cbefb9b91681621f09e50f562f3f23d6bb0ae4310eaa6740a7cdedb8"
+        },
+        "fetch_attempts": {
+          "rows": 668,
+          "sha256": "7309099fcd26eefb6a537b95db413b59c09364eadbe3ff4efcc4c8d414273883"
+        },
+        "latest_post_cache": {
+          "rows": 5,
+          "sha256": "376e88a703be05e3a41983692c4aa621a65065e9ca04e7e1dbd45f1530fd46d0"
+        },
+        "refresh_totals": {
+          "rows": 2,
+          "sha256": "126d141422a77ada9aac115112511aebaf98bc6f617425a4d5cff0cc6d73bb00"
+        },
+        "repository_refresh_totals": {
+          "rows": 2,
+          "sha256": "6fccdc5b136b0b9ec5f7399c63767d0424a864817a11285424dc316de480730d"
+        },
+        "repository_samples": {
+          "rows": 100,
+          "sha256": "d566236b5ffe4ba47d1dc9dcbc657341009c9251ef332e7ecc5113db688a5816"
+        },
+        "repository_settings": {
+          "rows": 1,
+          "sha256": "5e6b2ab8f5a862ceb048d82ffdd6e765928028dcd75098e392744a8a0f3c5080"
+        },
+        "samples": {
+          "rows": 629,
+          "sha256": "e1405b7a132d961d064ff78432d9c864b32c696936e0093f235cfdc3a9c8a279"
+        },
+        "settings": {
+          "rows": 1,
+          "sha256": "dbfda20dbab216d12c9b3072f8f62e05fb54c1049a1313516658a7e81c2d6e20"
+        },
+        "tracked_repositories": {
+          "rows": 8,
+          "sha256": "98535657297673374f4a54bd46f5f130d7bded5eae189d59157f0f27029bf759"
+        }
+      },
+      "tiktokCache": {
+        "exists": true,
+        "checkedAt": 818262666.7750001,
+        "postPresent": false
+      }
+    },
+    "allTablesUnchanged": true,
+    "tableEquality": {
+      "accounts": true,
+      "fetch_attempts": true,
+      "latest_post_cache": true,
+      "refresh_totals": true,
+      "repository_refresh_totals": true,
+      "repository_samples": true,
+      "repository_settings": true,
+      "samples": true,
+      "settings": true,
+      "tracked_repositories": true
+    },
+    "cacheAndCheckedAtUnchanged": true
+  },
+  "bundle": {
+    "sourceEngineMatches": true,
+    "manifestMatches": true,
+    "lockMatches": true,
+    "executableSHA256": "aff7bea0dab34914a7a74e8a83bdb83ebb85236e36f910eaa935178d67fc620f"
+  },
+  "limits": [
+    "TikTok data delivery remains unavailable; correct error/cache behavior does not claim repaired platform access.",
+    "The discovered YouTube video and its absolute date do not prove an exhaustive channel history or guaranteed chronological latest.",
+    "Native startup performed the existing follower/repository refresh; unchanged-table proof above starts after startup and successful YouTube loading.",
+    "No credentials imported, no login or CAPTCHA interaction, no history deletion, commits or release publication."
+  ]
+}

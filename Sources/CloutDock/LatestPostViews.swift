@@ -64,23 +64,33 @@ struct LatestPostDetailView: View {
         } else if state.isLoading || state.isQueued {
             PostSkeleton(isQueued: state.isQueued, platform: account.platform)
         } else if state.error != nil {
-            postNotice(L10n.text(account.platform == .youtube ? "Video nicht verfügbar" : "Post nicht verfügbar"), symbol: "exclamationmark.triangle")
+            VStack(spacing: 12) {
+                postNotice(L10n.text(account.platform == .youtube ? "Video nicht verfügbar"
+                    : account.platform == .tiktok ? "Keine TikTok-Posts verfügbar" : "Post nicht verfügbar"), symbol: "exclamationmark.triangle")
+                if account.platform == .tiktok { profileAction }
+            }
         } else {
             VStack(spacing: 12) {
                 postNotice(L10n.text(account.platform == .youtube ? "Kein Video gefunden"
                     : account.platform == .tiktok ? "Keine TikTok-Posts verfügbar" : "Kein öffentlicher Post gefunden"), symbol: "doc.text.magnifyingglass")
                 if account.platform == .tiktok {
-                    Text(L10n.text("Öffne dein TikTok-Profil, um die Beiträge direkt anzusehen."))
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
-                    Button(L10n.text("Profil öffnen")) {
-                        if let url = URL(string: account.url) { NSWorkspace.shared.open(url) }
-                    }.controlSize(.small)
+                    profileAction
                 }
                 if let checked = state.checkedAt {
                     Text(L10n.text("Zuletzt erfolgreich abgerufen: %1$@", DisplayFormat.timestamp(checked)))
                         .font(.system(size: 10)).foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+
+    private var profileAction: some View {
+        VStack(spacing: 8) {
+            Text(L10n.text("Öffne dein TikTok-Profil, um die Beiträge direkt anzusehen."))
+                .font(.system(size: 11)).foregroundStyle(.secondary)
+            Button(L10n.text("Profil öffnen")) {
+                if let url = URL(string: account.url) { NSWorkspace.shared.open(url) }
+            }.controlSize(.small)
         }
     }
 
@@ -199,7 +209,9 @@ private struct LatestPostCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(L10n.text(post.platform == .youtube ? "Gefundenes Video" : (post.publishedAt == nil ? "Gefundener Post" : "Letzter verfügbarer Post")))
+                Text(L10n.text(post.platform == .youtube
+                    ? "Gefundenes Video"
+                    : (post.publishedAt == nil ? "Gefundener Post" : "Letzter verfügbarer Post")))
                     .font(.system(size: 13, weight: .semibold))
                 Spacer()
                 if isRefreshing { ProgressView().controlSize(.mini).accessibilityLabel(L10n.text(account.platform == .youtube ? "Video wird geladen …" : "Post wird geladen …")) }
@@ -209,6 +221,10 @@ private struct LatestPostCard: View {
                     .font(.system(size: 12, weight: .medium)).lineLimit(1)
                 Text(post.publishedAt.map(DisplayFormat.timestamp) ?? L10n.text("Veröffentlichungsdatum unbekannt"))
                     .font(.system(size: 10)).foregroundStyle(.secondary)
+            }
+            if let title = post.title, !title.isEmpty {
+                Text(verbatim: title).font(.system(size: 14, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
             if previewURL != nil || hasVideo {
                 Button(action: openOriginal) {

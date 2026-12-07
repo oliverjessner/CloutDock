@@ -35,6 +35,41 @@ final class LatestPostPersistenceTests: XCTestCase {
         XCTAssertEqual(try sql("PRAGMA user_version"), [["4"]])
     }
 
+    func testYouTubeTitleDescriptionExactDateAndSuppliedImageRoundTripWithoutChangingSubscriberHistory() throws {
+        var parent = SocialAccount(platform: .youtube, url: "https://www.youtube.com/@example")
+        parent.samples = [AudienceSample(date: date, count: 77, metric: .subscribers, approximate: false)]
+        let video = LatestPost(id: "AbCdEf_12-3", platform: .youtube,
+            url: "https://www.youtube.com/watch?v=AbCdEf_12-3", title: "A supplied upload title",
+            authorHandle: "@example", text: "The actual video description", publishedAt: date,
+            media: [LatestPostMedia(type: .image, url: "https://i.ytimg.com/fixture-supplied-image.jpg")], source: "embedded-json")
+        let cache = CachedLatestPost(accountID: parent.id, post: video, checkedAt: date.addingTimeInterval(60))
+        try storage.save(SavedState(accounts: [parent], latestPosts: [cache]))
+        let loaded = try storage.load()
+        XCTAssertEqual(loaded.latestPosts, [cache])
+        XCTAssertEqual(loaded.latestPosts.first?.post?.title, "A supplied upload title")
+        XCTAssertEqual(loaded.latestPosts.first?.post?.text, "The actual video description")
+        XCTAssertEqual(loaded.accounts, [parent])
+        XCTAssertEqual(try sql("SELECT metric,count FROM samples"), [["subscribers", "77"]])
+        XCTAssertEqual(try sql("PRAGMA user_version"), [["4"]], "Optional JSON metadata does not require a database migration")
+    }
+
+    func testExistingYouTubeCachePayloadWithoutTitleLoadsWithoutInventingMetadata() throws {
+        let parent = SocialAccount(platform: .youtube, url: "https://www.youtube.com/@example")
+        try storage.save(SavedState(accounts: [parent], latestPosts: [CachedLatestPost(accountID: parent.id, post: nil, checkedAt: date)]))
+        let oldPayload = "{\"id\":\"AbCdEf_12-3\",\"platform\":\"youtube\",\"url\":\"https://www.youtube.com/watch?v=AbCdEf_12-3\",\"authorHandle\":\"@example\",\"text\":null,\"publishedAt\":null,\"media\":[],\"source\":\"link\"}"
+        _ = try sql("UPDATE latest_post_cache SET post_json='\(oldPayload)'")
+        let loaded = try storage.load()
+        let cached = try XCTUnwrap(loaded.latestPosts.first)
+        XCTAssertEqual(cached.checkedAt, date)
+        XCTAssertEqual(cached.post?.id, "AbCdEf_12-3")
+        XCTAssertNil(cached.post?.title)
+        XCTAssertNil(cached.post?.text)
+        XCTAssertNil(cached.post?.publishedAt)
+        XCTAssertEqual(cached.post?.media, [])
+        XCTAssertEqual(loaded.accounts, [parent])
+        XCTAssertEqual(try sql("SELECT post_json FROM latest_post_cache"), [[oldPayload]], "Reading old cache metadata must not rewrite the payload")
+    }
+
     func testSuccessfulEmptyCheckClearsThePostAndPersistsAFreshNegativeCache() throws {
         let parent = account()
         try storage.save(SavedState(accounts: [parent], latestPosts: [CachedLatestPost(accountID: parent.id, post: post(), checkedAt: date)]))

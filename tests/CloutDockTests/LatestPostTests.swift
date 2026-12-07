@@ -156,6 +156,34 @@ final class LatestPostTests: XCTestCase {
         XCTAssertFalse(decoded.textTruncated)
         let oldWire = Data("{\"id\":\"123\",\"platform\":\"x\",\"url\":\"https://x.com/example/status/123\",\"publishedAt\":null}".utf8)
         XCTAssertFalse(try JSONDecoder().decode(LatestPost.self, from: oldWire).textTruncated)
+        XCTAssertNil(try JSONDecoder().decode(LatestPost.self, from: oldWire).title)
+    }
+
+    func testYouTubeTitleIsSeparateFromDescriptionBoundedByUTF16AndBackwardCompatible() throws {
+        let account = SocialAccount(platform: .youtube, url: "https://www.youtube.com/@example")
+        var video = LatestPost(id: "AbCdEf_12-3", platform: .youtube,
+            url: "https://www.youtube.com/watch?v=AbCdEf_12-3", title: "A supplied video title",
+            authorHandle: "@example", text: "A separately supplied description", source: "embedded-json")
+        let verified = try video.validated(for: account)
+        XCTAssertEqual(verified.title, "A supplied video title")
+        XCTAssertEqual(verified.text, "A separately supplied description")
+        XCTAssertNil(verified.publishedAt, "A title or relative upload label cannot establish an absolute publication time")
+        XCTAssertEqual(try JSONDecoder().decode(LatestPost.self, from: JSONEncoder().encode(verified)), verified)
+        video.title = String(repeating: "🎬", count: 500)
+        XCTAssertEqual(try video.validated(for: account).title?.utf16.count, 1000)
+        video.title = String(repeating: "🎬", count: 501)
+        XCTAssertThrowsError(try video.validated(for: account))
+        video.title = String(repeating: "x", count: 1001)
+        XCTAssertThrowsError(try video.validated(for: account))
+        let oldWire = Data("{\"id\":\"AbCdEf_12-3\",\"platform\":\"youtube\",\"url\":\"https://www.youtube.com/watch?v=AbCdEf_12-3\",\"authorHandle\":\"@example\",\"text\":null,\"publishedAt\":null,\"media\":[],\"source\":\"link\"}".utf8)
+        let oldVideo = try JSONDecoder().decode(LatestPost.self, from: oldWire).validated(for: account)
+        XCTAssertNil(oldVideo.title)
+        XCTAssertNil(oldVideo.text)
+        XCTAssertNil(oldVideo.publishedAt)
+        for unavailableInstant in ["2026-12-01", "2 days ago"] {
+            let dateOnly = Data("{\"id\":\"AbCdEf_12-3\",\"platform\":\"youtube\",\"url\":\"https://www.youtube.com/watch?v=AbCdEf_12-3\",\"authorHandle\":\"@example\",\"publishedAt\":\"\(unavailableInstant)\"}".utf8)
+            XCTAssertThrowsError(try JSONDecoder().decode(LatestPost.self, from: dateOnly), "A partial/relative date must not become an invented instant")
+        }
     }
 
     func testCaptionAndSerializedBoundsAreValidatedBeforePersistence() throws {

@@ -52,6 +52,7 @@ enum LatestPostFailure: String, LocalizedError, Sendable {
     case network = "latest_post_network"
     case timeout = "latest_post_timeout"
     case blocked = "latest_post_blocked"
+    case unavailable = "latest_post_unavailable"
     case failed = "latest_post_failed"
     case unsupported = "unsupported_posts"
 
@@ -60,6 +61,7 @@ enum LatestPostFailure: String, LocalizedError, Sendable {
         case .network: return L10n.text("Der Post konnte wegen eines Netzwerkfehlers nicht geladen werden.")
         case .timeout: return L10n.text("Das Laden des Posts hat zu lange gedauert. Bitte erneut versuchen.")
         case .blocked: return L10n.text("Die Plattform blockiert den Post-Abruf. Bitte später erneut versuchen.")
+        case .unavailable: return L10n.text("Die Plattform hat keine auslesbaren Posts bereitgestellt. Bitte später erneut versuchen.")
         case .failed: return L10n.text("Der Post konnte nicht geladen werden. Bitte später erneut versuchen.")
         case .unsupported: return L10n.text("Diese Plattform unterstützt noch keine Post-Ansicht.")
         }
@@ -71,6 +73,7 @@ enum LatestPostFailure: String, LocalizedError, Sendable {
         case .network: return L10n.text("Das Video konnte wegen eines Netzwerkfehlers nicht geladen werden.")
         case .timeout: return L10n.text("Das Laden des Videos hat zu lange gedauert. Bitte erneut versuchen.")
         case .blocked: return L10n.text("Die Plattform blockiert den Video-Abruf. Bitte später erneut versuchen.")
+        case .unavailable: return L10n.text("Die Plattform hat keine auslesbaren Videos bereitgestellt. Bitte später erneut versuchen.")
         case .failed: return L10n.text("Das Video konnte nicht geladen werden. Bitte später erneut versuchen.")
         case .unsupported: return L10n.text("Diese Plattform unterstützt noch keine Video-Ansicht.")
         }
