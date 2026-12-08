@@ -1,6 +1,8 @@
 node_modules
 tests/tmp
 screenshots/
+!docs/screenshots/
+docs/screenshots/.capture-*/
 .DS_Store
 .env
 .env.*

@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const {spawnSync} = require('node:child_process');
 const {createHash} = require('node:crypto');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
@@ -42,6 +43,9 @@ async function fixture(t, settings = {}) {
   await fsp.mkdir(path.join(root, 'docs'));
   await fsp.writeFile(path.join(root, 'package.json'), JSON.stringify({name: 'cloutdock', version: VERSION}));
   await fsp.writeFile(path.join(root, 'docs/changelog.md'), `# ${VERSION}\n\n- A tested release.\n\n# 1.2.2\n\n- Previous release.\n`);
+  const screenshotFile = path.join(root, 'docs/screenshots/overview.png');
+  await fsp.mkdir(path.dirname(screenshotFile));
+  await fsp.writeFile(screenshotFile, 'previous screenshot fixture');
   const state = {head: INITIAL_HEAD, pending: settings.dirty ? ' M README.md' : '', tagCommit: null, tagObject: 'd'.repeat(40), release: null,
     calls: [], events: [], logs: [], waits: [], metadataReads: {}, metadataPhase: 'preflight', remoteBytes: new Map(), downloads: [], ...settings};
   const releaseDirectory = artifacts(root, state.artifactHead || state.head);
@@ -91,9 +95,13 @@ async function fixture(t, settings = {}) {
       if (key === 'fetch --tags origin main') return okay();
       if (key === 'rev-list --left-right --count HEAD...refs/remotes/origin/main') return okay(state.divergence || '0\t0');
       if (key === `show-ref --verify --quiet refs/tags/${TAG}`) return {...okay(), status: state.tagCommit ? 0 : 1};
-      if (key === 'add -A') return okay();
+      if (key === 'add -A') { state.stagedScreenshot = fs.readFileSync(screenshotFile); state.stagedPending = state.pending; return okay(); }
       if (key === 'diff --cached --quiet') return {...okay(), status: state.pending ? 1 : 0};
-      if (args[0] === 'commit') { state.pending = ''; state.head = COMMITTED_HEAD; return okay(); }
+      if (args[0] === 'commit') {
+        state.committedScreenshot = Buffer.from(state.stagedScreenshot);
+        state.committedPending = state.stagedPending;
+        state.pending = ''; state.head = COMMITTED_HEAD; return okay();
+      }
       if (key === `push origin ${state.head}:refs/heads/main`) return okay();
       if (args[0] === 'tag' && args[1] === '-a') { assert.equal(args[3], state.head); state.tagCommit = state.tagChangesDuringPublish ? OTHER_HEAD : state.head; return okay(); }
       if (key === `rev-parse ${TAG}^{commit}`) return okay(state.changedRecoveryTag && state.snapshotReads > 1 ? OTHER_HEAD : state.tagCommit);
@@ -170,6 +178,14 @@ async function fixture(t, settings = {}) {
     if (command === 'brew' && args[0] === '--version') return okay('Homebrew fixture');
     if (command === 'ruby' && args[0] === '--version') return okay('ruby fixture');
     if (command === 'xcrun' && args.join(' ') === '--find swift') return okay('/fixture/bin/swift');
+    if (command === 'npm' && args.join(' ') === 'run screenshots') {
+      assert.equal(options.env?.CLOUTDOCK_PUBLISH_LOCK_TOKEN, 'fixture-publish-lock-token');
+      if (state.screenshotChanges || state.screenshotFailureAfterWrite) {
+        fs.writeFileSync(screenshotFile, 'fresh screenshot fixture');
+        state.pending = [state.pending, ' M docs/screenshots/overview.png'].filter(Boolean).join('\n');
+      }
+      return state.screenshotFailureAfterWrite ? failed('injected screenshot capture failure') : okay();
+    }
     if (command === 'npm' && args.join(' ') === 'test') return okay();
     if (command === 'xcrun' && args.join(' ') === 'swift test') return okay();
     if (command === 'npm' && args.join(' ') === 'run dist:mac') {
@@ -224,7 +240,7 @@ async function fixture(t, settings = {}) {
   const publish = overrides => publishRelease({root, platform: 'darwin', architecture: 'arm64', run,
     wait: async delay => { state.waits.push(delay); state.events.push(`wait:${delay}`); },
     log: message => state.logs.push(message), brewModule, cleanupModule, ...overrides});
-  return {root, state, publish, releaseDirectory, setRemote};
+  return {root, state, publish, releaseDirectory, screenshotFile, setRemote};
 }
 
 const commandCalls = (state, command, prefix) => state.calls.filter(call => call.command === command && call.args.slice(0, prefix.length).join(' ') === prefix.join(' '));
@@ -247,22 +263,34 @@ async function tree(root, relative = '') {
 }
 
 test('dry-run makes no writes, lock calls, build or remote mutations', async t => {
-  const f = await fixture(t, {dirty: true});
+  const f = await fixture(t, {dirty: true, screenshotChanges: true});
   const original = await tree(f.root), result = await f.publish({dryRun: true, platform: 'linux', architecture: 'x64'});
   assert.equal(result.dryRun, true);
   assert.deepEqual(await tree(f.root), original);
   assert.ok(f.state.calls.every(call => call.command === 'git' && ['rev-parse', 'branch', 'remote', 'status'].includes(call.args[0])));
   assert.equal(f.state.events.includes('lock:acquire'), false);
   assert.match(f.state.logs.join('\n'), /pending changes/);
+  assert.match(f.state.logs.join('\n'), /Screenshots: npm run screenshots before staging and committing source/);
+  assert.equal(commandCalls(f.state, 'npm', ['run', 'screenshots']).length, 0);
   noGitPush(f.state); noReleaseMutation(f.state); noCleanup(f.state);
 });
 
 test('dirty main is committed, tested and built before push; exact commit is tagged and verified before Brew and cleanup', async t => {
-  const f = await fixture(t, {dirty: true}), result = await f.publish();
+  const f = await fixture(t, {dirty: true, screenshotChanges: true}), result = await f.publish();
   assert.equal(result.head, COMMITTED_HEAD);
   assert.equal(f.state.tagCommit, COMMITTED_HEAD);
   assert.equal(JSON.parse(await fsp.readFile(path.join(f.releaseDirectory, 'manifest.json'), 'utf8')).sourceCommit, COMMITTED_HEAD);
+  before(f.state, 'lock:acquire', 'npm run screenshots');
+  before(f.state, 'brew:preflight', 'npm run screenshots');
+  before(f.state, `gh api --hostname github.com --paginate --slurp repos/${REPO}/releases?per_page=100`, 'npm run screenshots');
+  before(f.state, 'npm run screenshots', 'git add -A');
+  before(f.state, 'git add -A', 'git commit -m publish v1.2.3');
   before(f.state, 'git commit -m publish v1.2.3', 'npm test');
+  assert.equal(commandCalls(f.state, 'npm', ['run', 'screenshots']).length, 1);
+  assert.equal(commandCalls(f.state, 'npm', ['run', 'screenshots'])[0].options.inherit, true);
+  assert.equal(f.state.committedScreenshot.toString(), 'fresh screenshot fixture');
+  assert.match(f.state.committedPending, /README\.md/);
+  assert.match(f.state.committedPending, /docs\/screenshots\/overview\.png/);
   before(f.state, 'npm test', 'xcrun swift test');
   before(f.state, 'xcrun swift test', 'npm run dist:mac');
   before(f.state, 'npm run dist:mac', `git push origin ${COMMITTED_HEAD}:refs/heads/main`);
@@ -275,6 +303,51 @@ test('dirty main is committed, tested and built before push; exact commit is tag
   assert.equal(f.state.release.assets.length, 3);
   assert.equal(f.state.release.draft, false);
   assert.equal(f.state.events.at(-1), 'lock:release');
+});
+
+test('new screenshots alone create the release commit before tests, build and publication', async t => {
+  const f = await fixture(t, {screenshotChanges: true});
+  assert.equal(f.state.pending, '');
+  const result = await f.publish();
+  assert.equal(result.head, COMMITTED_HEAD);
+  assert.equal(commandCalls(f.state, 'git', ['commit']).length, 1);
+  assert.equal(f.state.committedScreenshot.toString(), 'fresh screenshot fixture');
+  assert.equal(f.state.committedPending, ' M docs/screenshots/overview.png');
+  assert.equal(JSON.parse(await fsp.readFile(path.join(f.releaseDirectory, 'manifest.json'), 'utf8')).sourceCommit, COMMITTED_HEAD);
+  before(f.state, 'npm run screenshots', 'git add -A');
+  before(f.state, 'git commit', 'npm test');
+});
+
+test('screenshot failures preserve pending work and artifacts before staging, commits or release side effects', async t => {
+  const scenarios = [
+    {name: 'capture command failure', settings: {failCommand: (command, args) => command === 'npm' && args.join(' ') === 'run screenshots'}},
+    {name: 'partial capture failure', settings: {screenshotFailureAfterWrite: true}},
+  ];
+  for (const scenario of scenarios) await t.test(scenario.name, async st => {
+    const f = await fixture(st, {dirty: true, ...scenario.settings});
+    const originalArtifacts = await tree(f.releaseDirectory);
+    await assert.rejects(f.publish(), /npm run screenshots failed: injected/);
+    assert.equal(f.state.head, INITIAL_HEAD); assert.equal(f.state.tagCommit, null);
+    assert.match(f.state.pending, /README\.md/);
+    for (const prefix of [['add'], ['commit'], ['tag']]) assert.equal(commandCalls(f.state, 'git', prefix).length, 0);
+    assert.equal(commandCalls(f.state, 'npm', ['test']).length, 0);
+    assert.equal(commandCalls(f.state, 'npm', ['run', 'dist:mac']).length, 0);
+    assert.equal(commandCalls(f.state, 'xcrun', ['swift', 'test']).length, 0);
+    assert.equal(f.state.events.includes('brew:publish'), false);
+    noGitPush(f.state); noReleaseMutation(f.state); noCleanup(f.state);
+    assert.deepEqual(await tree(f.releaseDirectory), originalArtifacts);
+    assert.equal(f.state.events.at(-1), 'lock:release');
+  });
+});
+
+test('the publish CLI refuses npm registry lifecycle invocation before even a local dry-run plan', async t => {
+  const f = await fixture(t), original = await tree(f.root);
+  const result = spawnSync(process.execPath, [path.join(__dirname, '../publish.cjs'), '--dry-run'],
+    {cwd: f.root, env: {...process.env, npm_command: 'publish'}, encoding: 'utf8', timeout: 10_000});
+  assert.equal(result.status, 1); assert.equal(result.stdout, '');
+  assert.match(result.stderr, /Use npm run publish/);
+  assert.match(result.stderr, /including --dry-run/);
+  assert.deepEqual(await tree(f.root), original);
 });
 
 test('preflight, tests/build, upload and tap failures retain local artifacts and skip cleanup', async t => {
@@ -298,20 +371,34 @@ test('preflight, tests/build, upload and tap failures retain local artifacts and
     if (scenario.name === 'Homebrew') assert.equal(f.state.release.draft, false);
     if (scenario.name === 'upload') assert.equal(f.state.release.draft, true);
     assert.equal(f.state.events.at(-1), 'lock:release');
+    if (['GitHub authentication', 'tap preflight'].includes(scenario.name)) {
+      assert.equal(commandCalls(f.state, 'npm', ['run', 'screenshots']).length, 0);
+    }
   });
 });
 
 test('a same-commit resume reuses existing assets without duplicate uploads, tags or commits', async t => {
   for (const existingRelease of ['draft', 'published']) await t.test(existingRelease, async st => {
-    const f = await fixture(st, {existingRelease}), result = await f.publish({resume: true});
+    const f = await fixture(st, {existingRelease, screenshotChanges: true}), result = await f.publish({resume: true});
     assert.equal(result.head, INITIAL_HEAD);
     for (const prefix of [['commit'], ['tag']]) assert.equal(commandCalls(f.state, 'git', prefix).length, 0);
+    assert.equal(commandCalls(f.state, 'npm', ['run', 'screenshots']).length, 0);
+    assert.equal(await fsp.readFile(f.screenshotFile, 'utf8'), 'previous screenshot fixture');
     for (const action of ['create', 'upload']) assert.equal(commandCalls(f.state, 'gh', ['release', action]).length, 0);
     assert.equal(f.state.release.assets.length, 3);
     assert.equal(f.state.events.includes('brew:publish'), true);
     assert.equal(f.state.events.includes('cleanup'), true);
     assert.equal(commandCalls(f.state, 'gh', ['release', 'edit']).length, existingRelease === 'draft' ? 1 : 0);
   });
+});
+
+test('resume dry-run describes screenshot reuse without invoking a capture or changing the checkout', async t => {
+  const f = await fixture(t, {existingRelease: 'draft', screenshotChanges: true}), original = await tree(f.root);
+  await f.publish({resume: true, dryRun: true, platform: 'linux'});
+  assert.match(f.state.logs.join('\n'), /Screenshots: skipped \(--resume preserves the release commit\)/);
+  assert.deepEqual(await tree(f.root), original);
+  assert.equal(commandCalls(f.state, 'npm', []).length, 0);
+  assert.equal(f.state.events.includes('lock:acquire'), false);
 });
 
 test('resume fills only a missing draft asset and never repairs a published release by overwriting it', async t => {
@@ -337,6 +424,7 @@ test('wrong branch, extra origin destinations and a behind main fail before any 
     await assert.rejects(f.publish(), /Check out main|origin must point only|behind or diverged/);
     noGitPush(f.state); noReleaseMutation(f.state); noCleanup(f.state);
     assert.equal(commandCalls(f.state, 'npm', ['test']).length, 0);
+    assert.equal(commandCalls(f.state, 'npm', ['run', 'screenshots']).length, 0);
   });
 });
 
@@ -345,6 +433,7 @@ test('resume refuses a dirty checkout or mismatched tag commit before tests, pus
     const f = await fixture(st, settings);
     await assert.rejects(f.publish({resume: true}), /clean checkout|another commit/);
     assert.equal(commandCalls(f.state, 'npm', ['test']).length, 0);
+    assert.equal(commandCalls(f.state, 'npm', ['run', 'screenshots']).length, 0);
     noGitPush(f.state); noReleaseMutation(f.state); noCleanup(f.state);
   });
 });
@@ -352,6 +441,7 @@ test('resume refuses a dirty checkout or mismatched tag commit before tests, pus
 test('existing releases need explicit resume, and changed tag identity is never pushed', async t => {
   const exists = await fixture(t, {existingRelease: 'draft'});
   await assert.rejects(exists.publish(), /already exists/);
+  assert.equal(commandCalls(exists.state, 'npm', ['run', 'screenshots']).length, 0);
   noGitPush(exists.state); noReleaseMutation(exists.state); noCleanup(exists.state);
   const changed = await fixture(t, {tagChangesDuringPublish: true});
   await assert.rejects(changed.publish(), /tag changed/);
@@ -593,7 +683,7 @@ test('artifact recovery requires explicit resume and its dry-run performs no new
 });
 
 test('artifact recovery publishes preserved tagged artifacts while retaining edited newer source', async t => {
-  const f = await fixture(t, {existingRelease: 'draft', dirty: true, head: OTHER_HEAD, tagCommit: INITIAL_HEAD,
+  const f = await fixture(t, {existingRelease: 'draft', dirty: true, screenshotChanges: true, head: OTHER_HEAD, tagCommit: INITIAL_HEAD,
     artifactHead: INITIAL_HEAD, trackedDiff: 'existing local source edits', indexDiff: 'existing staged edits'});
   f.state.release.assets = [];
   const originalArtifacts = await tree(f.releaseDirectory);
@@ -604,6 +694,7 @@ test('artifact recovery publishes preserved tagged artifacts while retaining edi
   assert.equal(f.state.head, OTHER_HEAD);
   assert.equal(f.state.pending, ' M README.md');
   assert.equal(f.state.tagCommit, INITIAL_HEAD);
+  assert.equal(await fsp.readFile(f.screenshotFile, 'utf8'), 'previous screenshot fixture');
   assert.deepEqual(await tree(f.releaseDirectory), originalArtifacts);
   assert.equal(commandCalls(f.state, 'gh', ['release', 'create']).length, 0);
   assert.equal(commandCalls(f.state, 'gh', ['release', 'upload']).length, 3);

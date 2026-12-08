@@ -333,7 +333,7 @@ struct SocialAccount: Codable, Identifiable, Equatable {
         guard let path = URL(string: url)?.lastPathComponent, !path.isEmpty else { return platform.name }
         return path.hasPrefix("@") ? path : "@" + path
     }
-    func isStale(interval: TimeInterval, now: Date = Date()) -> Bool {
+    func isStale(interval: TimeInterval, now: Date = DisplayClock.now) -> Bool {
         guard !isStatic else { return false }
         guard let sample = latest else { return false }
         return !lastAttemptProducedCount || now.timeIntervalSince(sample.date) > interval
@@ -451,7 +451,7 @@ struct MenuBarSummary {
     let total: Int?
     let uncertainPrecision: Bool
 
-    init(accounts: [SocialAccount], refreshInterval: TimeInterval, now: Date = Date()) {
+    init(accounts: [SocialAccount], refreshInterval: TimeInterval, now: Date = DisplayClock.now) {
         let enabled = accounts.filter(\.enabled)
         let samples = enabled.compactMap(\.latest)
         enabledCount = enabled.count
@@ -488,6 +488,14 @@ struct MenuBarSummary {
     }
 }
 
+/// Scoped rendering time for deterministic native captures; ordinary app work
+/// continues to use the system clock. This never changes the macOS clock.
+enum DisplayClock {
+    @TaskLocal static var referenceDate: Date? = nil
+    @TaskLocal static var timeZone: TimeZone? = nil
+    static var now: Date { referenceDate ?? Date() }
+}
+
 enum DisplayFormat {
     static func count(_ value: Int) -> String {
         // German audience counts use dots, including when the app language
@@ -496,14 +504,17 @@ enum DisplayFormat {
         return value.formatted(.number.grouping(.automatic).locale(locale))
     }
     static func timestamp(_ value: Date) -> String {
-        value.formatted(.dateTime.day().month().hour().minute().locale(L10n.locale))
+        var format = Date.FormatStyle.dateTime.day().month().hour().minute().locale(L10n.locale)
+        if let timeZone = DisplayClock.timeZone { format.timeZone = timeZone }
+        return value.formatted(format)
     }
     static func relative(_ value: Date) -> String {
-        if abs(value.timeIntervalSinceNow) < 10 { return L10n.text("gerade eben") }
+        let now = DisplayClock.now
+        if abs(value.timeIntervalSince(now)) < 10 { return L10n.text("gerade eben") }
         let formatter = RelativeDateTimeFormatter()
         formatter.locale = L10n.locale
         formatter.unitsStyle = .short
-        return formatter.localizedString(for: value, relativeTo: Date())
+        return formatter.localizedString(for: value, relativeTo: now)
     }
     static func parseISO8601(_ value: String) -> Date? {
         let fractional = ISO8601DateFormatter()

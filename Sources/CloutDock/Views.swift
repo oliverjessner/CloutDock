@@ -350,7 +350,7 @@ struct AccountRowAccessibility {
     let account: SocialAccount
     let detail: String
     let interval: TimeInterval
-    var now: Date = Date()
+    var now: Date = DisplayClock.now
 
     var showsSignIn: Bool {
         !account.isStatic && account.platform != .github && account.enabled && account.lastStatus == .loginRequired

@@ -1,11 +1,26 @@
 import AppKit
 import Combine
+import Darwin
 import SwiftUI
 
 @main
 struct CloutDockApplication {
     @MainActor
     static func main() {
+        do {
+            if let request = try ScreenshotRequest.parse(arguments: Array(CommandLine.arguments.dropFirst())) {
+                let manifest = try ScreenshotCapture.capture(request)
+                var output = try JSONEncoder().encode(manifest)
+                output.append(0x0A)
+                try FileHandle.standardOutput.write(contentsOf: output)
+                return
+            }
+        } catch {
+            let failure = error as? ScreenshotCaptureError
+            let message = failure?.errorDescription ?? "Native screenshot capture failed."
+            try? FileHandle.standardError.write(contentsOf: Data((message + "\n").utf8))
+            exit(failure?.exitCode ?? 1)
+        }
         let application = NSApplication.shared
         let delegate = ApplicationDelegate()
         application.delegate = delegate

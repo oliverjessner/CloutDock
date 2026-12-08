@@ -158,12 +158,15 @@ async function verifyRemoteAsset(plan, release, expected, run = commandRunner) {
   } finally { await fs.rm(temporary, {recursive: true, force: true}); }
 }
 
-function printPlan(plan, checkout, log, resumeArtifacts = false) {
+function printPlan(plan, checkout, log, {resume = false, resumeArtifacts = false} = {}) {
   if (resumeArtifacts) {
-    log(`CloutDock ${plan.tag} artifact recovery\nCheckout: ${checkout.head} (source will not be published)\nAssets: ${plan.releaseDirectory}/{${plan.assetName},SHA256SUMS,manifest.json}\nGitHub: require the existing tag and release; verify preserved artifacts, upload missing draft assets, then publish\nHomebrew: ${plan.tapDirectory}/Casks/cloutdock.rb + README.md, scoped commit and push\nTests, build, source commits/pushes, tag changes and cleanup: skipped\n`);
+    log(`CloutDock ${plan.tag} artifact recovery\nCheckout: ${checkout.head} (source will not be published)\nAssets: ${plan.releaseDirectory}/{${plan.assetName},SHA256SUMS,manifest.json}\nGitHub: require the existing tag and release; verify preserved artifacts, upload missing draft assets, then publish\nHomebrew: ${plan.tapDirectory}/Casks/cloutdock.rb + README.md, scoped commit and push\nScreenshots, tests, build, source commits/pushes, tag changes and cleanup: skipped\n`);
     return;
   }
-  log(`CloutDock ${plan.tag} on main\nCommit: ${checkout.pending ? `publish ${plan.tag} (pending changes)` : checkout.head}\nTests: npm test; xcrun swift test\nBuild: npm run dist:mac\nAssets: ${plan.releaseDirectory}/{${plan.assetName},SHA256SUMS,manifest.json}\nGitHub: push main and ${plan.tag}, upload and verify assets in a draft, then publish\nHomebrew: ${plan.tapDirectory}/Casks/cloutdock.rb + README.md, scoped commit and push\nCleanup: generated caches after GitHub and Homebrew succeed\n\n${plan.notes}`);
+  const screenshots = resume ? 'skipped (--resume preserves the release commit)' : 'npm run screenshots before staging and committing source';
+  const commit = resume ? `${checkout.head} (reuse the clean release commit)`
+    : `publish ${plan.tag} if pending changes or generated screenshots differ; otherwise ${checkout.head}`;
+  log(`CloutDock ${plan.tag} on main\nScreenshots: ${screenshots}\nCommit: ${commit}\nTests: npm test; xcrun swift test\nBuild: npm run dist:mac\nAssets: ${plan.releaseDirectory}/{${plan.assetName},SHA256SUMS,manifest.json}\nGitHub: push main and ${plan.tag}, upload and verify assets in a draft, then publish\nHomebrew: ${plan.tapDirectory}/Casks/cloutdock.rb + README.md, scoped commit and push\nCleanup: generated caches after GitHub and Homebrew succeed\n\n${plan.notes}`);
 }
 
 async function publishRelease({root = projectDirectory, dryRun = false, resume = false, resumeArtifacts = false, tapDirectory,
@@ -172,7 +175,7 @@ async function publishRelease({root = projectDirectory, dryRun = false, resume =
   if (resumeArtifacts && !resume) throw new Error('--resume-artifacts requires --resume.');
   const plan = await releasePlan(root, {tapDirectory});
   let checkout = inspectCheckout(plan, run);
-  if (dryRun) { printPlan(plan, checkout, log, resumeArtifacts); return {plan, dryRun: true}; }
+  if (dryRun) { printPlan(plan, checkout, log, {resume, resumeArtifacts}); return {plan, dryRun: true}; }
   if (platform !== 'darwin' || architecture !== 'arm64') throw new Error('Publishing currently requires Apple Silicon and macOS 14 or newer.');
   if (Number(process.versions.node.split('.')[0]) < 26) throw new Error('Node.js 26 or newer is required.');
   brewModule ||= require('./publish-brew.cjs');
@@ -200,6 +203,7 @@ async function publishRelease({root = projectDirectory, dryRun = false, resume =
       if (tagged.status === 0 && git(['rev-parse', `${plan.tag}^{commit}`]) !== checkout.head) throw new Error('The release tag points to another commit.');
       if (release && tagged.status !== 0) throw new Error('A GitHub release exists without its fetched tag; refusing to guess its commit.');
     } else if (!resumeArtifacts) {
+      command('npm', ['run', 'screenshots'], {inherit: true, env: {CLOUTDOCK_PUBLISH_LOCK_TOKEN: token}});
       git(['add', '-A']);
       const staged = run('git', ['diff', '--cached', '--quiet'], {cwd: plan.root});
       if (staged.status === 1) git(['commit', '-m', `publish ${plan.tag}`]);
@@ -296,9 +300,10 @@ async function publishRelease({root = projectDirectory, dryRun = false, resume =
 }
 
 async function main() {
+  if (process.env.npm_command === 'publish') throw new Error('Use npm run publish for the CloutDock GitHub/Homebrew release. npm publish, including --dry-run, is not supported.');
   const {values} = parseArgs({options: {'dry-run': {type: 'boolean'}, resume: {type: 'boolean'}, 'resume-artifacts': {type: 'boolean'}, help: {type: 'boolean', short: 'h'}}});
   if (values.help) {
-    console.log(`Usage: npm run publish -- [--dry-run] [--resume [--resume-artifacts]]\n\nCommit pending changes on main, test/build an ARM64 DMG, push main and its tag,\nupload verified assets to GitHub, publish the Homebrew cask in ../homebrew-tap,\nthen clean generated output. --dry-run only prints the local plan; --resume\nfinishes the same clean, tagged commit without replacing published assets.\n\n--resume --resume-artifacts recovers an existing release from preserved DMG,\nchecksums and manifest matching its existing tag commit. Current source may\nbe edited or newer: no build, tests, source commit/push, tag change or cleanup\nis performed. The checkout must remain unchanged during recovery.\n\nRequires macOS 14+, Apple Silicon, Node 26+, authenticated gh and Homebrew.\nNormal publishing also requires Xcode with XCTest. HOMEBREW_TAP_DIR overrides\n../homebrew-tap. Homebrew-only retry: npm run publish:brew\nCleanup preview: npm run cleanup\n`);
+    console.log(`Usage: npm run publish -- [--dry-run] [--resume [--resume-artifacts]]\n\nGenerate README screenshots, commit pending changes on main, test/build an ARM64\nDMG, push main and its tag, upload verified assets to GitHub, publish the Homebrew\ncask in ../homebrew-tap, then clean generated output. Screenshots run after\npreflight and before the source commit; capture failure stops publication.\n--dry-run only prints the local plan and never captures screenshots. --resume\nfinishes the same clean, tagged commit without regenerating screenshots or\nreplacing published assets.\n\n--resume --resume-artifacts recovers an existing release from preserved DMG,\nchecksums and manifest matching its existing tag commit. Current source may\nbe edited or newer: no screenshots, build, tests, source commit/push, tag change\nor cleanup is performed. The checkout must remain unchanged during recovery.\n\nRequires macOS 14+, Apple Silicon, Node 26+, authenticated gh and Homebrew.\nNormal publishing also requires Xcode with XCTest. HOMEBREW_TAP_DIR overrides\n../homebrew-tap. Homebrew-only retry: npm run publish:brew\nCleanup preview: npm run cleanup\n`);
     return;
   }
   await publishRelease({dryRun: Boolean(values['dry-run']), resume: Boolean(values.resume), resumeArtifacts: Boolean(values['resume-artifacts'])});

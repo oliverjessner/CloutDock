@@ -4,7 +4,7 @@ CloutDock keeps your social audience in the macOS menu bar.
 See follower and subscriber counts across your accounts without opening every platform.
 Click the total to open your overview while your accounts and measurements stay on your Mac.
 
-![CloutDock follower overview with platform logos and German thousands separators](docs/evidence/native-german-thousands.png)
+![CloutDock follower overview with platform logos and German thousands separators](docs/screenshots/native-german-thousands.png)
 
 Click the number in the menu bar, choose Settings and enter your username or channel name. CloutDock creates the profile link for you and remembers the last successful measurement when a platform is unavailable. Close the popover to keep the total visible while automatic refreshes continue.
 
@@ -45,6 +45,8 @@ brew install --cask oliverjessner/tap/cloutdock
 Launch CloutDock from Applications to add its total to the menu bar. The app includes its own runtime and browser; using it does not require a separate Node installation.
 
 Build and open the local app with `npm run build:macos`, or create its release DMG with `npm run dist:mac`.
+
+`npm run publish` refreshes the native overview and Settings screenshots before creating the release commit. You can also run `npm run screenshots` separately; see the [screenshot workflow](docs/SCREENSHOTS.md) for capture IDs and demo data.
 
 ## Understand your total
 

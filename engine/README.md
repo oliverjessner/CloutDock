@@ -1,7 +1,8 @@
 # Fetchary bridge
 
 The native app starts a fresh `node worker.cjs` process for each `fetch`,
-`fetch_repository`, `discover_repositories`, `login` or `logout` operation.
+`fetch_repository`, `discover_repositories`, `fetch_latest_post`, `login` or
+`logout` operation.
 Account operations take this JSON request on the first stdin line:
 
 ```json
@@ -183,30 +184,13 @@ is immediately removed. This check does not establish an authenticated login or
 live extraction support for each social platform. The production deadline remains
 five minutes; only the imported `main` test entry receives a shorter deadline.
 
-Captured local results are in `docs/evidence/github-worker-live.json` and
-`docs/evidence/worker-lifecycle.json`. The GitHub response reported unknown
-precision, which is preserved as `approximate: null`.
-These and the platform comparisons below were captured with Fetchary 3.0.0.
-A later live LinkedIn diagnostic using Fetchary 3.0.1 with the existing saved
-session on 2026-12-03 still reached the redirect limit. Both observations
-precede the current 3.2.0 dependency pin. The [3.1.1 post retest](../docs/evidence/latest-post-fetchary-3.1.1.json)
-with the existing LinkedIn session preserved HTTP 999 and returned
-`latest_post_blocked`, without modifying the saved session. It did not establish
-successful LinkedIn extraction.
-
 ## Native request profiles
 
-Instagram and Threads fetches explicitly use the public `profileRotation: 'off'` option.
-Fetchary 3.0 otherwise selects its new notebook request profile in every fresh
-worker. That profile returned no count for the reported accounts, while the native
-profile used by the installed Fetchary 2.2.2 CLI returned its public follower
-count. The app keeps verified TLS; other platforms keep their existing profile
-defaults. These request-profile settings also apply to opted-in sessions.
-
-The exact Threads CLI URL without `@` redirects to the same canonical app URL.
-With the native profile, Fetchary 3.0.0 and the actual worker returned 1,500
-rounded public followers (`approximate: true`, source `followerCount`) over HTTP,
-with no browser launch. See `docs/evidence/threads-cli-parity.json`.
+Instagram and Threads extractions explicitly use the public
+`profileRotation: 'off'` option to keep the native request profile rather than
+automatic notebook-profile selection in each fresh worker. These settings apply
+to public requests and opted-in sessions. Other platforms keep their existing
+profile defaults, and TLS verification remains enabled.
 
 ## Meta analytics compatibility
 
@@ -220,9 +204,6 @@ pinned Fetchary capture. Main documents, profile/API/GraphQL requests, other hos
 and the visible login browser keep their original handlers. The adapter preserves
 listener identity/removal and browser ownership. No dependency files are patched.
 
-The earlier notebook-profile capture reported an unavailable page. With the
-native profile, the same canonical URL and exact app options returned 1,056 public
-followers without a login. See `docs/evidence/instagram-cli-parity.json` for the
-comparison. Wrapped HTTP status errors and browser capture failures are classified
-through a bounded cause chain without copying upstream messages, URLs, request
-bodies or cookies into the native protocol.
+Wrapped HTTP status errors and browser capture failures are classified through
+a bounded cause chain without copying upstream messages, URLs, request bodies or
+cookies into the native protocol.

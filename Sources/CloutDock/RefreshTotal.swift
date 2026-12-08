@@ -39,7 +39,7 @@ enum TotalTrend: Equatable {
     }
 
     static func evaluate(totals: [RefreshTotal], accounts: [SocialAccount], interval: TimeInterval,
-                         isRefreshing: Bool, now: Date = Date()) -> TotalTrend? {
+                         isRefreshing: Bool, now: Date = DisplayClock.now) -> TotalTrend? {
         let enabled = accounts.filter(\.enabled)
         guard !isRefreshing, totals.count >= 2, enabled.contains(where: { !$0.isStatic }),
               enabled.allSatisfy({ $0.latest != nil && !$0.isStale(interval: interval, now: now) }) else { return nil }

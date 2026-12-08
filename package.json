@@ -22,6 +22,8 @@
         "test:scripts": "node --test scripts/test/*.test.cjs",
         "dist:mac": "bash scripts/build-macos.sh && node scripts/package-macos.cjs",
         "package:mac": "node scripts/package-macos.cjs",
+        "screenshots": "node scripts/screenshots.cjs",
+        "prepublishOnly": "node scripts/refuse-npm-publish.cjs",
         "publish": "bash publish.sh",
         "publish:brew": "node scripts/publish-brew.cjs",
         "cleanup": "node scripts/cleanup.cjs",
