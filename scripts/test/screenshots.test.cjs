@@ -330,7 +330,10 @@ test('symbolic links replacing the release binary or its resource bundle cannot 
     const saved = source + '-real';
     await fs.rename(source, saved);
     await fs.symlink(saved, source, kind === 'binary' ? 'file' : 'dir');
-    await assert.rejects(item.capture(), /Expected a (regular directory|bounded regular file)/);
+    const expectedError = kind === 'binary'
+      ? /^Swift screenshot executable must be a regular file$/
+      : /^Expected a regular directory:/;
+    await assert.rejects(item.capture(), {name: 'Error', message: expectedError});
     assert.equal(item.calls.length, 2, 'Only the injected build/path probes may run before source validation fails');
     assert.equal(item.state.nativeBinary, null);
     await assertOriginals(item);
