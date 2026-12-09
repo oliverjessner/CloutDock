@@ -8,6 +8,8 @@ npm run screenshots
 
 The script builds the release Swift executable and renders the actual SwiftUI views in an isolated temporary app bundle. It does not open the normal app, change the installed app, read saved accounts or sessions, or fetch platform data. No screen recording permission is needed.
 
+The native capture CLI requires an absolute output directory without `..` path segments; invalid arguments are rejected before creating any files.
+
 | Capture ID | Output | View |
 | --- | --- | --- |
 | `overview` | `docs/screenshots/native-german-thousands.png` | Account overview used in the README |

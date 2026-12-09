@@ -30,6 +30,9 @@ final class ScreenshotCaptureTests: XCTestCase {
             ["--capture-screenshots", "--output-dir", "relative"],
             ["--capture-screenshots", "--output-dir", "/"],
             ["--capture-screenshots", "--output-dir", "/tmp/.."],
+            ["--capture-screenshots", "--output-dir", "/tmp/./.."],
+            ["--capture-screenshots", "--output-dir", "/tmp/nested/../.."],
+            ["--capture-screenshots", "--output-dir", "/tmp/../native-shots"],
             ["--capture-screenshots", "--output-dir", output.path, "--only", "unknown"],
             ["--capture-screenshots", "--output-dir", output.path, "--only", "overview,"],
             ["--capture-screenshots", "--output-dir", output.path, "--only", "overview,overview"],
@@ -39,7 +42,13 @@ final class ScreenshotCaptureTests: XCTestCase {
             ["--output-dir", output.path],
             ["--capture-screenshots=true", "--output-dir", output.path],
         ]
-        for arguments in cases { XCTAssertThrowsError(try ScreenshotRequest.parse(arguments: arguments)) }
+        for arguments in cases {
+            XCTAssertThrowsError(try ScreenshotRequest.parse(arguments: arguments), "Arguments: \(arguments)") { error in
+                guard let failure = error as? ScreenshotCaptureError, case .invalidArguments = failure else {
+                    return XCTFail("Expected invalidArguments for \(arguments), got \(error)")
+                }
+            }
+        }
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), [])
     }
 

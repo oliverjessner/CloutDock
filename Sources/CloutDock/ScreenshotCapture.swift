@@ -46,6 +46,11 @@ struct ScreenshotRequest: Equatable {
               output.rangeOfCharacter(from: .controlCharacters) == nil else {
             throw ScreenshotCaptureError.invalidArguments
         }
+        // Validate parent segments before Foundation normalizes a file URL:
+        // macOS aliases such as /tmp can otherwise change what /tmp/.. means.
+        guard !output.split(separator: "/").contains("..") else {
+            throw ScreenshotCaptureError.invalidArguments
+        }
         let directory = URL(fileURLWithPath: output, isDirectory: true).standardizedFileURL
         guard directory.path != "/" else { throw ScreenshotCaptureError.invalidArguments }
         let ids = selected.map(Set.init) ?? Set(ScreenshotID.allCases)
