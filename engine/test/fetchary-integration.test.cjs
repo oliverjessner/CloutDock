@@ -146,9 +146,10 @@ test('the configured Fetchary release rotates saved LinkedIn cookies before redi
   assert.equal(observed.length, 4, 'independent extractions reload the saved snapshot rather than sharing mutations');
 });
 
-test('the configured Fetchary release accepts deletion placeholders and never replays deleted authentication through redirects', integrationOptions, async t => {
+test('the configured Fetchary release deletes authentication across redirects and stops before following a login wall', integrationOptions, async t => {
   const session = await fixture(t), observed = [];
-  const cleared = `${account.url}?cleared=1`, login = 'https://www.linkedin.com/login';
+  const cleared = `${account.url}?cleared=1`, stillCleared = `${account.url}?cleared=2`;
+  const login = 'https://www.linkedin.com/login';
   const result = await extractThroughBridge(session.request, async (target, settings) => {
     const sent = tokens(settings.headers.cookie);
     observed.push({ target, sent });
@@ -162,11 +163,11 @@ test('the configured Fetchary release accepts deletion placeholders and never re
       ]);
     }
     assert.deepEqual(sent, ['bcookie=fixture-routing'], 'deleted authentication must remain absent on every later hop');
-    if (target === cleared) return redirect(login);
-    assert.equal(target, login);
-    return page('<html><head><title>Sign in</title></head><body><form><input type="password"></form></body></html>');
+    if (target === cleared) return redirect(stillCleared);
+    assert.equal(target, stillCleared, 'Fetchary must detect the login redirect before requesting the login page');
+    return redirect(login);
   });
-  assert.equal(observed.length, 3);
+  assert.deepEqual(observed.map(item => item.target), [account.url, cleared, stillCleared]);
   assert.equal(result.status, 'login_required');
   assert.equal(result.reason, 'login_required');
   assert.equal(result.count, null);

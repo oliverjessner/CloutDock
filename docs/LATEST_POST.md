@@ -6,7 +6,7 @@ All six content platforms share one native SwiftUI view and card, with a fixed h
 
 ## Fetchary contract and selection
 
-The exact root dependency and install-script approval are Fetchary 3.2.0. Its public `extractPosts(profileUrl, options?)` returns an array through `data` and the `posts` alias. The published `ExtractedPost` type contains `id`, `url`, `rawUrl`, `platform`, nullable `author`, nullable `text`, nullable `publishedAt`, media entries with `type` and `url`, and `source`. Missing metadata remains unknown; CloutDock does not invent display names, previews or timestamps.
+The exact root dependency and install-script approval are Fetchary 3.2.1. Its public `extractPosts(profileUrl, options?)` returns an array through `data` and the `posts` alias. The published `ExtractedPost` type contains `id`, `url`, `rawUrl`, `platform`, nullable `author`, nullable `text`, nullable `publishedAt`, media entries with `type` and `url`, and `source`. Missing metadata remains unknown; CloutDock does not invent display names, previews or timestamps.
 
 The adapter verifies platform, post ID, canonical post URL and account ownership. Unverifiable or foreign posts are excluded, and results are deduplicated by platform and post ID. For Instagram, TikTok, Threads, X and LinkedIn, valid dated candidates are ordered newest first, independently of extraction order or pinned placement. If no eligible candidate has a valid publication date, the first eligible result is labeled **Discovered post**. Extraction may cover only part of the account's history; the card does not claim an exhaustive feed.
 

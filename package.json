@@ -30,9 +30,9 @@
         "cleanup:build-cache": "node scripts/cleanup.cjs"
     },
     "dependencies": {
-        "fetchary": "3.2.0"
+        "fetchary": "3.2.1"
     },
     "allowScripts": {
-        "fetchary@3.2.0": true
+        "fetchary@3.2.1": true
     }
 }

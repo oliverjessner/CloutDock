@@ -22,7 +22,7 @@ the same account-scoped session still belongs to the original LinkedIn host.
 Verified login-navigation blocks (403, 429 or 999) use the safe `login_blocked`
 protocol code. Native callbacks enter the main actor before updating login UI.
 
-Fetchary 3.2.0 applies response cookie updates and deletions in memory before
+Fetchary 3.2.1 applies response cookie updates and deletions in memory before
 following HTTP redirects, respecting domain, path, expiry and secure-cookie
 rules. It also honors deletions of expired cookies when the server supplies a
 placeholder value that would be invalid for a new cookie. CloutDock uses that
@@ -68,7 +68,7 @@ selection metadata; discovery counts never enter measurement history. See
 `fetch_latest_post` accepts the same account/session request for Instagram,
 TikTok, Threads, X, LinkedIn and YouTube. Its `latest_post` response contains a validated,
 normalized `post` or an explicit null after a successful empty extraction.
-All six content platforms use `extractPosts`. Fetchary 3.2.0 supplies verified
+All six content platforms use `extractPosts`. Fetchary 3.2.1 supplies verified
 YouTube uploads with titles and declared previews. One optional selected-watch
 `extractPosts` call can enrich real text/date/media; failures preserve the channel
 card while cancellation/deadlines propagate. Canonical watch URLs, provenance
@@ -84,8 +84,8 @@ post requests to a follower-refresh batch. See [latest post](../docs/LATEST_POST
 ## Lifecycle and dependency
 
 The repository root's [package.json](../package.json) pins the published npm
-release [Fetchary 3.2.0](https://www.npmjs.com/package/fetchary/v/3.2.0) to the exact
-version `3.2.0`. The root [package-lock.json](../package-lock.json) records
+release [Fetchary 3.2.1](https://www.npmjs.com/package/fetchary/v/3.2.1) to the exact
+version `3.2.1`. The root [package-lock.json](../package-lock.json) records
 dependency versions and integrity hashes. Install from the repository root:
 
 ```bash
@@ -99,7 +99,7 @@ the root. Do not install a second dependency tree inside `engine/`.
 
 Fetchary's `postinstall` downloads the matching Chrome for Testing into
 `node_modules/fetchary/.fetchary-browsers`. The root `allowScripts` approves
-Fetchary 3.2.0's browser installation step for npm versions that require explicit
+Fetchary 3.2.1's browser installation step for npm versions that require explicit
 lifecycle-script approval. The macOS build uses `npm ci --omit=dev` at the root
 and copies the root manifest, lockfile and `node_modules` alongside the workers
 in `CloutDock.app/Contents/Resources/engine`. The app also bundles Node 26+ and
@@ -156,7 +156,7 @@ are classified as timeouts instead of generic network/parser failures.
 `npm test` covers missing/zero values, subscriber selection, unknown precision,
 URL validation, authentication confirmation/cancellation, deadlines and bounded
 NDJSON. Core tests use injected Fetchary responses. The upstream integration
-tests use the installed Fetchary 3.2.0 with simulated HTTP and DNS responses to
+tests use the installed Fetchary 3.2.1 with simulated HTTP and DNS responses to
 verify response-cookie handling through the real extraction API. They skip
 explicitly when Fetchary is not installed. These tests do not contact any user's
 social accounts or establish live platform availability. The actual worker
