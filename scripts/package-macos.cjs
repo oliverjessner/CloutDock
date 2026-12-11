@@ -60,6 +60,10 @@ async function inspectBundle({ root, appPath, version, run }) {
   if (bundleVersion !== version) {
     throw new Error(`The built app has version ${bundleVersion}; package.json has ${version}. Rebuild the app first.`);
   }
+  const buildVersion = String((await run('/usr/bin/plutil', ['-extract', 'CFBundleVersion', 'raw', '-o', '-', plist], { cwd: root })).stdout).trim();
+  if (buildVersion !== version) {
+    throw new Error(`The built app has build version ${buildVersion}; package.json has ${version}. Rebuild the app first.`);
+  }
   const executableName = String((await run('/usr/bin/plutil', ['-extract', 'CFBundleExecutable', 'raw', '-o', '-', plist], { cwd: root })).stdout).trim();
   if (executableName !== 'CloutDock') throw new Error('The bundle does not declare the CloutDock executable.');
   const executables = [

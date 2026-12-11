@@ -46,7 +46,11 @@ Launch CloutDock from Applications to add its total to the menu bar. The app inc
 
 Build and open the local app with `npm run build:macos`, or create its release DMG with `npm run dist:mac`.
 
-`npm run publish` refreshes the native overview and Settings screenshots before creating the release commit. You can also run `npm run screenshots` separately; see the [screenshot workflow](docs/SCREENSHOTS.md) for capture IDs and demo data.
+To release a new version, change only `version` in `package.json` and run `npm run publish`. The publisher synchronizes the lockfile and macOS version metadata before refreshing screenshots, committing, testing and building. The app, DMG, GitHub release and Homebrew cask use that same version.
+
+Existing release notes are kept. A new changelog section uses `Unreleased` notes when available, otherwise commit subjects since the previous release tag; older release sections remain intact. `npm run publish -- --dry-run` previews the changes without writing files. `--resume` keeps the original release commit, and `--resume --resume-artifacts` recovers preserved artifacts without synchronizing source files.
+
+The publisher refreshes the native overview and Settings screenshots before creating the release commit. You can also run `npm run screenshots` separately; see the [screenshot workflow](docs/SCREENSHOTS.md) for capture IDs and demo data.
 
 ## Understand your total
 

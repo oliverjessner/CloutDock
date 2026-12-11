@@ -33,7 +33,8 @@ function fixture(t, options = {}) {
   context.run = async (command, args, settings) => {
     calls.push({ command, args, settings });
     assert.equal(settings.cwd, root);
-    if (command === '/usr/bin/plutil') return { stdout: args[1] === 'CFBundleShortVersionString' ? context.bundleVersion ?? '0.1.0' : 'CloutDock', stderr: '' };
+    if (command === '/usr/bin/plutil') return { stdout: args[1] === 'CFBundleShortVersionString' ? context.bundleVersion ?? '0.1.0'
+      : args[1] === 'CFBundleVersion' ? context.buildVersion ?? '0.1.0' : 'CloutDock', stderr: '' };
     if (command === '/usr/bin/lipo') return { stdout: context.architectureFor?.(args[1]) ?? 'arm64', stderr: '' };
     if (command === '/usr/bin/codesign') {
       assert.deepEqual(args, ['--verify', '--deep', '--strict', app]);
@@ -124,6 +125,12 @@ test('a tampered existing asset is preserved and cannot be reused or overwritten
 test('a stale bundle version is rejected before image creation', async t => {
   const item = fixture(t, { bundleVersion: '0.0.9' });
   await assert.rejects(item.package(), /built app has version 0\.0\.9/);
+  assert.ok(!fs.existsSync(path.join(item.root, 'dist', 'releases')));
+});
+
+test('a stale build version is rejected even when the displayed app version matches', async t => {
+  const item = fixture(t, { buildVersion: '1' });
+  await assert.rejects(item.package(), /built app has build version 1/);
   assert.ok(!fs.existsSync(path.join(item.root, 'dist', 'releases')));
 });
 

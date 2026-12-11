@@ -10,7 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {publishRelease, verifyRemoteAsset} = require('../publish.cjs');
 
-const INITIAL_HEAD = 'a'.repeat(40), COMMITTED_HEAD = 'b'.repeat(40), OTHER_HEAD = 'c'.repeat(40);
+const INITIAL_HEAD = 'a'.repeat(40), COMMITTED_HEAD = 'b'.repeat(40), OTHER_HEAD = 'c'.repeat(40), PREVIOUS_HEAD = 'e'.repeat(40);
 const VERSION = '1.2.3', TAG = `v${VERSION}`, ASSET = `CloutDock-${VERSION}-arm64.dmg`;
 const REPO = 'oliverjessner/CloutDock';
 const DRAFT_TAG = 'untagged-87cf6f6b0a0b77a68754';
@@ -41,12 +41,24 @@ async function fixture(t, settings = {}) {
   const root = await fsp.realpath(temporary);
   t.after(() => fsp.rm(root, {recursive: true, force: true}));
   await fsp.mkdir(path.join(root, 'docs'));
+  await fsp.mkdir(path.join(root, 'Resources'));
   await fsp.writeFile(path.join(root, 'package.json'), JSON.stringify({name: 'cloutdock', version: VERSION}));
-  await fsp.writeFile(path.join(root, 'docs/changelog.md'), `# ${VERSION}\n\n- A tested release.\n\n# 1.2.2\n\n- Previous release.\n`);
+  const metadataVersion = settings.staleMetadata ? '1.2.2' : VERSION;
+  const previousChangelog = '# 1.2.2\n\n- Previous release.\n';
+  const lock = {name: 'cloutdock', version: metadataVersion, lockfileVersion: 3,
+    packages: {'': {name: 'cloutdock', version: metadataVersion},
+      'node_modules/fetchary': {version: '3.2.1', resolved: 'https://registry.npmjs.org/fetchary/-/fetchary-3.2.1.tgz', integrity: 'sha512-preserved-fixture'}}};
+  await fsp.writeFile(path.join(root, 'package-lock.json'), `${JSON.stringify(lock, null, 2)}\n`);
+  await fsp.writeFile(path.join(root, 'Resources/Info.plist'), `<?xml version="1.0"?><plist version="1.0"><dict>\n<key>CFBundleShortVersionString</key><string>${metadataVersion}</string>\n<key>CFBundleVersion</key><string>${metadataVersion}</string>\n<key>CFBundleIdentifier</key><string>at.oliverjessner.cloutdock</string>\n</dict></plist>\n`);
+  await fsp.writeFile(path.join(root, 'docs/changelog.md'), settings.staleChangelog
+    ? previousChangelog : `# ${VERSION}\n\n- A tested release.\n\n${previousChangelog}`);
+  const metadataPaths = ['package-lock.json', 'Resources/Info.plist', 'docs/changelog.md'];
+  const metadataContents = () => Object.fromEntries(metadataPaths.map(name => [name, fs.readFileSync(path.join(root, name), 'utf8')]));
+  const originalMetadata = metadataContents();
   const screenshotFile = path.join(root, 'docs/screenshots/overview.png');
   await fsp.mkdir(path.dirname(screenshotFile));
   await fsp.writeFile(screenshotFile, 'previous screenshot fixture');
-  const state = {head: INITIAL_HEAD, pending: settings.dirty ? ' M README.md' : '', tagCommit: null, tagObject: 'd'.repeat(40), release: null,
+  const state = {head: INITIAL_HEAD, pending: settings.versionBumpOnly ? ' M package.json' : settings.dirty ? ' M README.md' : '', tagCommit: null, tagObject: 'd'.repeat(40), release: null,
     calls: [], events: [], logs: [], waits: [], metadataReads: {}, metadataPhase: 'preflight', remoteBytes: new Map(), downloads: [], ...settings};
   const releaseDirectory = artifacts(root, state.artifactHead || state.head);
   const setRemote = (draft = true) => {
@@ -84,6 +96,9 @@ async function fixture(t, settings = {}) {
       if (key === 'branch --show-current') return okay(state.branch || 'main');
       if (key === 'remote get-url --all origin' || key === 'remote get-url --push --all origin') return okay(state.origin || `https://github.com/${REPO}.git`);
       if (key === 'rev-parse HEAD') return okay(state.head);
+      if (key === 'rev-parse --verify refs/tags/v1.2.2^{commit}') return state.previousTagMissing ? failed('unknown previous tag') : okay(PREVIOUS_HEAD);
+      if (key === `merge-base --is-ancestor ${PREVIOUS_HEAD} HEAD`) return {...okay(), status: state.previousTagUnreachable ? 1 : 0};
+      if (key === `log --format=%s --no-merges ${PREVIOUS_HEAD}..HEAD`) return okay('Update Fetchary to 3.2.1\nPreserve sessions during refresh\n');
       if (key === 'status --porcelain') return okay(state.pending);
       if (key === 'diff --binary --no-ext-diff --no-textconv HEAD') {
         state.snapshotReads = (state.snapshotReads || 0) + 1;
@@ -95,11 +110,12 @@ async function fixture(t, settings = {}) {
       if (key === 'fetch --tags origin main') return okay();
       if (key === 'rev-list --left-right --count HEAD...refs/remotes/origin/main') return okay(state.divergence || '0\t0');
       if (key === `show-ref --verify --quiet refs/tags/${TAG}`) return {...okay(), status: state.tagCommit ? 0 : 1};
-      if (key === 'add -A') { state.stagedScreenshot = fs.readFileSync(screenshotFile); state.stagedPending = state.pending; return okay(); }
+      if (key === 'add -A') { state.stagedScreenshot = fs.readFileSync(screenshotFile); state.stagedPending = state.pending; state.stagedMetadata = metadataContents(); return okay(); }
       if (key === 'diff --cached --quiet') return {...okay(), status: state.pending ? 1 : 0};
       if (args[0] === 'commit') {
         state.committedScreenshot = Buffer.from(state.stagedScreenshot);
         state.committedPending = state.stagedPending;
+        state.committedMetadata = state.stagedMetadata;
         state.pending = ''; state.head = COMMITTED_HEAD; return okay();
       }
       if (key === `push origin ${state.head}:refs/heads/main`) return okay();
@@ -139,6 +155,7 @@ async function fixture(t, settings = {}) {
       }
       if (args[0] === 'release' && args[1] === 'create') {
         assert.ok(args.includes('--draft'));
+        state.releaseNotes = fs.readFileSync(args[args.indexOf('--notes-file') + 1], 'utf8');
         const previous = structuredClone(state.release);
         state.release = {tag_name: TAG, draft: true, prerelease: false, published_at: null, assets: []};
         afterMutation('create', previous);
@@ -180,6 +197,12 @@ async function fixture(t, settings = {}) {
     if (command === 'xcrun' && args.join(' ') === '--find swift') return okay('/fixture/bin/swift');
     if (command === 'npm' && args.join(' ') === 'run screenshots') {
       assert.equal(options.env?.CLOUTDOCK_PUBLISH_LOCK_TOKEN, 'fixture-publish-lock-token');
+      state.metadataAtScreenshots = metadataContents();
+      for (const name of metadataPaths) {
+        if (state.metadataAtScreenshots[name] !== originalMetadata[name]) {
+          state.pending = [state.pending, ` M ${name}`].filter(Boolean).join('\n');
+        }
+      }
       if (state.screenshotChanges || state.screenshotFailureAfterWrite) {
         fs.writeFileSync(screenshotFile, 'fresh screenshot fixture');
         state.pending = [state.pending, ' M docs/screenshots/overview.png'].filter(Boolean).join('\n');
@@ -240,7 +263,7 @@ async function fixture(t, settings = {}) {
   const publish = overrides => publishRelease({root, platform: 'darwin', architecture: 'arm64', run,
     wait: async delay => { state.waits.push(delay); state.events.push(`wait:${delay}`); },
     log: message => state.logs.push(message), brewModule, cleanupModule, ...overrides});
-  return {root, state, publish, releaseDirectory, screenshotFile, setRemote};
+  return {root, state, publish, releaseDirectory, screenshotFile, setRemote, originalMetadata, previousChangelog};
 }
 
 const commandCalls = (state, command, prefix) => state.calls.filter(call => call.command === command && call.args.slice(0, prefix.length).join(' ') === prefix.join(' '));
@@ -273,6 +296,83 @@ test('dry-run makes no writes, lock calls, build or remote mutations', async t =
   assert.match(f.state.logs.join('\n'), /Screenshots: npm run screenshots before staging and committing source/);
   assert.equal(commandCalls(f.state, 'npm', ['run', 'screenshots']).length, 0);
   noGitPush(f.state); noReleaseMutation(f.state); noCleanup(f.state);
+});
+
+test('changing only package.json synchronizes release metadata before screenshots and commits it without dependency churn', async t => {
+  const f = await fixture(t, {versionBumpOnly: true, staleMetadata: true, staleChangelog: true});
+  const originalLock = JSON.parse(f.originalMetadata['package-lock.json']);
+  const result = await f.publish();
+  assert.equal(result.head, COMMITTED_HEAD);
+  const prepared = f.state.metadataAtScreenshots, lock = JSON.parse(prepared['package-lock.json']);
+  assert.equal(lock.version, VERSION);
+  assert.equal(lock.packages[''].version, VERSION);
+  assert.deepEqual(lock.packages['node_modules/fetchary'], originalLock.packages['node_modules/fetchary']);
+  assert.match(prepared['Resources/Info.plist'], /<key>CFBundleShortVersionString<\/key>\s*<string>1\.2\.3<\/string>/);
+  assert.match(prepared['Resources/Info.plist'], /<key>CFBundleVersion<\/key>\s*<string>1\.2\.3<\/string>/);
+  assert.match(prepared['Resources/Info.plist'], /at\.oliverjessner\.cloutdock/);
+  const changelog = prepared['docs/changelog.md'];
+  assert.match(changelog, /^# 1\.2\.3\n\n- Update Fetchary to 3\.2\.1\n- Preserve sessions during refresh/);
+  assert.equal(changelog.endsWith(f.previousChangelog), true, 'historical notes remain byte-for-byte unchanged');
+  assert.doesNotMatch(f.state.releaseNotes, /Previous release/);
+  assert.match(f.state.releaseNotes, /Update Fetchary to 3\.2\.1/);
+  assert.deepEqual(f.state.committedMetadata, prepared, 'the synchronized files belong to the tested release commit');
+  for (const name of ['package.json', ...Object.keys(prepared)]) assert.ok(f.state.committedPending.includes(name));
+  before(f.state, 'git commit', 'npm test');
+  before(f.state, 'npm test', 'npm run dist:mac');
+  before(f.state, 'npm run dist:mac', `git push origin ${COMMITTED_HEAD}:refs/heads/main`);
+});
+
+test('version-only dry-run previews metadata synchronization and generated notes without writing or publishing', async t => {
+  const f = await fixture(t, {versionBumpOnly: true, staleMetadata: true, staleChangelog: true});
+  const original = await tree(f.root), result = await f.publish({dryRun: true, platform: 'linux'});
+  assert.equal(result.dryRun, true);
+  assert.deepEqual(await tree(f.root), original);
+  const output = f.state.logs.join('\n');
+  for (const name of ['package-lock.json', 'Resources/Info.plist', 'docs/changelog.md']) assert.ok(output.includes(name));
+  assert.match(output, /Update Fetchary to 3\.2\.1/);
+  assert.doesNotMatch(result.plan.notes, /Previous release/);
+  assert.ok(f.state.calls.every(call => call.command === 'git' && ['rev-parse', 'branch', 'remote', 'status', 'merge-base', 'log'].includes(call.args[0])));
+  assert.equal(f.state.events.includes('lock:acquire'), false);
+  noGitPush(f.state); noReleaseMutation(f.state); noCleanup(f.state);
+});
+
+test('authentication, tap and existing-release preflight failures leave unsynchronized metadata untouched', async t => {
+  const scenarios = [
+    {name: 'GitHub authentication', settings: {failCommand: (command, args) => command === 'gh' && args[0] === 'auth'}, error: /injected/},
+    {name: 'tap preflight', settings: {failTapPreflight: true}, error: /injected/},
+    {name: 'existing release', settings: {existingRelease: 'draft'}, error: /already exists/},
+  ];
+  for (const scenario of scenarios) await t.test(scenario.name, async st => {
+    const f = await fixture(st, {versionBumpOnly: true, staleMetadata: true, staleChangelog: true, ...scenario.settings});
+    const original = await tree(f.root);
+    await assert.rejects(f.publish(), scenario.error);
+    assert.deepEqual(await tree(f.root), original);
+    assert.equal(commandCalls(f.state, 'npm', ['run', 'screenshots']).length, 0);
+    assert.equal(commandCalls(f.state, 'git', ['commit']).length, 0);
+    noGitPush(f.state); noReleaseMutation(f.state); noCleanup(f.state);
+  });
+});
+
+test('resume rejects stale committed version metadata without rewriting the original release commit', async t => {
+  const f = await fixture(t, {existingRelease: 'draft', staleMetadata: true});
+  const original = await tree(f.root);
+  await assert.rejects(f.publish({resume: true}), /--resume requires synchronized release metadata/);
+  assert.deepEqual(await tree(f.root), original);
+  assert.equal(f.state.head, INITIAL_HEAD);
+  assert.equal(commandCalls(f.state, 'npm', []).length, 0);
+  assert.equal(commandCalls(f.state, 'git', ['commit']).length, 0);
+  noGitPush(f.state); noReleaseMutation(f.state); noCleanup(f.state);
+});
+
+test('artifact recovery skips version synchronization and preserves stale source metadata', async t => {
+  const f = await fixture(t, {existingRelease: 'published', dirty: true, staleMetadata: true});
+  const original = await tree(f.root);
+  const result = await f.publish({resume: true, resumeArtifacts: true});
+  assert.equal(result.recoveredArtifacts, true);
+  assert.deepEqual(await tree(f.root), original);
+  assert.equal(f.state.head, INITIAL_HEAD);
+  assert.equal(f.state.events.includes('brew:publish'), true);
+  noSourcePreparation(f.state); noReleaseMutation(f.state); noCleanup(f.state);
 });
 
 test('dirty main is committed, tested and built before push; exact commit is tagged and verified before Brew and cleanup', async t => {

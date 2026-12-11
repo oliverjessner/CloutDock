@@ -66,7 +66,7 @@ async function fixture(t, options = {}) {
   await fs.mkdir(path.join(resourceBundle, 'Contents', 'Resources', 'BrandAssets'), {recursive: true});
   await fs.mkdir(path.join(resourceBundle, 'Contents', 'Resources', 'de.lproj'));
   await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({name: 'cloutdock', version: '0.3.0', private: true}));
-  const sourcePlist = '<?xml version="1.0"?><plist><dict>\n<key>CFBundleShortVersionString</key>\n<string>9.9.9</string>\n</dict></plist>';
+  const sourcePlist = '<?xml version="1.0"?><plist><dict>\n<key>CFBundleShortVersionString</key>\n<string>9.9.9</string>\n<key>CFBundleVersion</key>\n<string>99</string>\n</dict></plist>';
   await fs.writeFile(path.join(root, 'Resources', 'Info.plist'), sourcePlist);
   await fs.writeFile(path.join(bin, 'CloutDock'), 'fixture release binary', {mode: 0o755});
   await fs.writeFile(path.join(resourceBundle, 'Contents', 'Resources', 'BrandAssets', 'fixture.pdf'), 'local fixture logo');
@@ -111,6 +111,7 @@ async function fixture(t, options = {}) {
     const contents = path.resolve(command, '..', '..');
     const plist = await fs.readFile(path.join(contents, 'Info.plist'), 'utf8');
     assert.match(plist, /<key>CFBundleShortVersionString<\/key>\s*<string>0\.3\.0<\/string>/);
+    assert.match(plist, /<key>CFBundleVersion<\/key>\s*<string>0\.3\.0<\/string>/);
     assert.doesNotMatch(plist, /\$1|9\.9\.9/);
     assert.equal(await fs.readFile(path.join(contents, 'Resources', 'CloutDock_CloutDock.bundle', 'Contents', 'Resources', 'BrandAssets', 'fixture.pdf'), 'utf8'), 'local fixture logo');
     assert.match(await fs.readFile(path.join(contents, 'Resources', 'CloutDock_CloutDock.bundle', 'Contents', 'Resources', 'de.lproj', 'Localizable.strings'), 'utf8'), /Deutsch/);

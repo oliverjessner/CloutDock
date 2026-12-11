@@ -8,6 +8,7 @@ const path = require('node:path');
 const {inflateSync} = require('node:zlib');
 const {parseArgs} = require('node:util');
 const {withPublishLock} = require('./cleanup.cjs');
+const {stampBundleVersion} = require('./release-metadata.cjs');
 
 const PROJECT = path.resolve(__dirname, '..');
 const WIDTH = 1280, HEIGHT = 1380, MAX_PNG_BYTES = 16 * 1024 * 1024;
@@ -176,10 +177,7 @@ async function captureScreenshots({root = PROJECT, only, platform = process.plat
       await fs.copyFile(binary, path.join(contents, 'MacOS', 'CloutDock'));
       await fs.chmod(path.join(contents, 'MacOS', 'CloutDock'), 0o755);
       await fs.cp(resourceBundle, path.join(contents, 'Resources', 'CloutDock_CloutDock.bundle'), {recursive: true});
-      let plist = await fs.readFile(path.join(root, 'Resources', 'Info.plist'), 'utf8');
-      if (!/<key>CFBundleShortVersionString<\/key>\s*<string>[^<]*<\/string>/.test(plist)) throw new Error('Missing app version metadata');
-      plist = plist.replace(/(<key>CFBundleShortVersionString<\/key>\s*<string>)[^<]*(<\/string>)/,
-        (_match, opening, closing) => opening + pkg.version + closing);
+      const plist = stampBundleVersion(await fs.readFile(path.join(root, 'Resources', 'Info.plist'), 'utf8'), pkg.version);
       await fs.writeFile(path.join(contents, 'Info.plist'), plist);
       const output = path.join(temporary, 'images');
       await fs.mkdir(output, {mode: 0o700});

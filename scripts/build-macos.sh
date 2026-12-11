@@ -85,6 +85,7 @@ done
 cp "$CLOUTDOCK_RUNTIME_DIR/bin/node" "$CLOUTDOCK_APP/Contents/MacOS/runtime/node"
 cp "$CLOUTDOCK_PROJECT_DIR/Resources/Info.plist" "$CLOUTDOCK_APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $CLOUTDOCK_VERSION" "$CLOUTDOCK_APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $CLOUTDOCK_VERSION" "$CLOUTDOCK_APP/Contents/Info.plist"
 cp "$CLOUTDOCK_PROJECT_DIR/LICENSE" "$CLOUTDOCK_APP/Contents/Resources/LICENSE"
 cp "$CLOUTDOCK_RUNTIME_DIR/LICENSE" "$CLOUTDOCK_APP/Contents/Resources/NODE-LICENSE"
 "$CLOUTDOCK_NODE" "$CLOUTDOCK_PROJECT_DIR/scripts/stage-engine.cjs" "$CLOUTDOCK_PROJECT_DIR" "$CLOUTDOCK_APP/Contents/Resources/engine"

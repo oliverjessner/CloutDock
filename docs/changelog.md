@@ -1,3 +1,8 @@
+# 0.3.1
+
+- Upgrade Fetchary to 3.2.1 and retain cookie-deletion coverage with its earlier LinkedIn login-wall detection.
+- Synchronize release versions and prepare missing changelog notes from package.json before publishing.
+
 # 0.3.0
 
 - Preview the latest available post for Instagram, TikTok, Threads, X and LinkedIn inside the existing account popover.

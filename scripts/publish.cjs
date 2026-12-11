@@ -9,6 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {setTimeout: delay} = require('node:timers/promises');
 const {parseArgs} = require('node:util');
+const {planVersionSync, applyVersionSync} = require('./release-metadata.cjs');
 const projectDirectory = path.resolve(__dirname, '..');
 const repository = 'oliverjessner/CloutDock';
 const stableVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -28,21 +29,29 @@ function checked(run, root, command, args, options = {}) {
   return options.rawOutput ? result.stdout : result.stdout.trim();
 }
 
-async function releasePlan(root = projectDirectory, {tapDirectory} = {}) {
+async function releasePlan(root = projectDirectory, {tapDirectory, prepareMetadata = false, run = commandRunner} = {}) {
   root = realpathSync(root);
   const pkg = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
   if (pkg.name !== 'cloutdock' || !stableVersion.test(pkg.version)) throw new Error('package.json must name cloutdock and have a stable X.Y.Z version.');
-  const changelog = await fs.readFile(path.join(root, 'docs/changelog.md'), 'utf8');
-  const sections = changelog.split(/^#[ \t]+/m);
-  const first = (sections[1] || '').split(/\r?\n/);
-  const title = first.shift()?.trim().replace(/^v/, '');
-  const body = first.join('\n').trim();
-  if (title !== pkg.version || !body) throw new Error('The first changelog section must match package.json.version and contain release notes.');
+  let notes, versionSync;
+  if (prepareMetadata) {
+    versionSync = await planVersionSync(root, {run});
+    if (versionSync.version !== pkg.version) throw new Error('package.json changed while preparing release metadata.');
+    notes = versionSync.notes;
+  } else {
+    const changelog = await fs.readFile(path.join(root, 'docs/changelog.md'), 'utf8');
+    const sections = changelog.split(/^#[ \t]+/m);
+    const first = (sections[1] || '').split(/\r?\n/);
+    const title = first.shift()?.trim().replace(/^v/, '');
+    const body = first.join('\n').trim();
+    if (title !== pkg.version || !body) throw new Error('The first changelog section must match package.json.version and contain release notes.');
+    notes = `# ${pkg.version}\n\n${body}\n`;
+  }
   const tag = `v${pkg.version}`, assetName = `CloutDock-${pkg.version}-arm64.dmg`;
   return {root, version: pkg.version, tag, repository, branch: 'main', remote: 'origin', assetName,
     releaseDirectory: path.join(root, 'dist/releases', tag),
     tapDirectory: path.resolve(root, tapDirectory || process.env.HOMEBREW_TAP_DIR || '../homebrew-tap'),
-    notes: `# ${pkg.version}\n\n${body}\n`};
+    notes, ...(versionSync ? {versionSync} : {})};
 }
 
 function inspectCheckout(plan, run = commandRunner) {
@@ -164,16 +173,18 @@ function printPlan(plan, checkout, log, {resume = false, resumeArtifacts = false
     return;
   }
   const screenshots = resume ? 'skipped (--resume preserves the release commit)' : 'npm run screenshots before staging and committing source';
+  const metadata = resume ? 'reuse the synchronized release commit'
+    : plan.versionSync.changes.map(change => change.path).join(', ') || 'already synchronized';
   const commit = resume ? `${checkout.head} (reuse the clean release commit)`
     : `publish ${plan.tag} if pending changes or generated screenshots differ; otherwise ${checkout.head}`;
-  log(`CloutDock ${plan.tag} on main\nScreenshots: ${screenshots}\nCommit: ${commit}\nTests: npm test; xcrun swift test\nBuild: npm run dist:mac\nAssets: ${plan.releaseDirectory}/{${plan.assetName},SHA256SUMS,manifest.json}\nGitHub: push main and ${plan.tag}, upload and verify assets in a draft, then publish\nHomebrew: ${plan.tapDirectory}/Casks/cloutdock.rb + README.md, scoped commit and push\nCleanup: generated caches after GitHub and Homebrew succeed\n\n${plan.notes}`);
+  log(`CloutDock ${plan.tag} on main\nVersion sync: ${metadata}\nScreenshots: ${screenshots}\nCommit: ${commit}\nTests: npm test; xcrun swift test\nBuild: npm run dist:mac\nAssets: ${plan.releaseDirectory}/{${plan.assetName},SHA256SUMS,manifest.json}\nGitHub: push main and ${plan.tag}, upload and verify assets in a draft, then publish\nHomebrew: ${plan.tapDirectory}/Casks/cloutdock.rb + README.md, scoped commit and push\nCleanup: generated caches after GitHub and Homebrew succeed\n\n${plan.notes}`);
 }
 
 async function publishRelease({root = projectDirectory, dryRun = false, resume = false, resumeArtifacts = false, tapDirectory,
   run = commandRunner, log = console.log, platform = process.platform, architecture = process.arch,
   brewModule, cleanupModule, wait = delay} = {}) {
   if (resumeArtifacts && !resume) throw new Error('--resume-artifacts requires --resume.');
-  const plan = await releasePlan(root, {tapDirectory});
+  let plan = await releasePlan(root, {tapDirectory, prepareMetadata: !resume, run});
   let checkout = inspectCheckout(plan, run);
   if (dryRun) { printPlan(plan, checkout, log, {resume, resumeArtifacts}); return {plan, dryRun: true}; }
   if (platform !== 'darwin' || architecture !== 'arm64') throw new Error('Publishing currently requires Apple Silicon and macOS 14 or newer.');
@@ -202,7 +213,16 @@ async function publishRelease({root = projectDirectory, dryRun = false, resume =
       if (checkout.pending) throw new Error('--resume requires a clean checkout at the original release commit.');
       if (tagged.status === 0 && git(['rev-parse', `${plan.tag}^{commit}`]) !== checkout.head) throw new Error('The release tag points to another commit.');
       if (release && tagged.status !== 0) throw new Error('A GitHub release exists without its fetched tag; refusing to guess its commit.');
+      const metadata = await planVersionSync(plan.root, {run});
+      if (metadata.changes.length) throw new Error('--resume requires synchronized release metadata at the original release commit.');
     } else if (!resumeArtifacts) {
+      // Fetching tags can make the previous release available for generated
+      // notes. Replan under the publish lock, after all remote preflight checks.
+      const prepared = await releasePlan(plan.root, {tapDirectory: plan.tapDirectory, prepareMetadata: true, run});
+      if (prepared.version !== plan.version) throw new Error('package.json changed during publication preflight; review and retry.');
+      plan = prepared;
+      await applyVersionSync(plan.root, plan.versionSync);
+      if (plan.versionSync.changes.length) log(`Synchronized ${plan.version}: ${plan.versionSync.changes.map(change => change.path).join(', ')}`);
       command('npm', ['run', 'screenshots'], {inherit: true, env: {CLOUTDOCK_PUBLISH_LOCK_TOKEN: token}});
       git(['add', '-A']);
       const staged = run('git', ['diff', '--cached', '--quiet'], {cwd: plan.root});
@@ -303,7 +323,33 @@ async function main() {
   if (process.env.npm_command === 'publish') throw new Error('Use npm run publish for the CloutDock GitHub/Homebrew release. npm publish, including --dry-run, is not supported.');
   const {values} = parseArgs({options: {'dry-run': {type: 'boolean'}, resume: {type: 'boolean'}, 'resume-artifacts': {type: 'boolean'}, help: {type: 'boolean', short: 'h'}}});
   if (values.help) {
-    console.log(`Usage: npm run publish -- [--dry-run] [--resume [--resume-artifacts]]\n\nGenerate README screenshots, commit pending changes on main, test/build an ARM64\nDMG, push main and its tag, upload verified assets to GitHub, publish the Homebrew\ncask in ../homebrew-tap, then clean generated output. Screenshots run after\npreflight and before the source commit; capture failure stops publication.\n--dry-run only prints the local plan and never captures screenshots. --resume\nfinishes the same clean, tagged commit without regenerating screenshots or\nreplacing published assets.\n\n--resume --resume-artifacts recovers an existing release from preserved DMG,\nchecksums and manifest matching its existing tag commit. Current source may\nbe edited or newer: no screenshots, build, tests, source commit/push, tag change\nor cleanup is performed. The checkout must remain unchanged during recovery.\n\nRequires macOS 14+, Apple Silicon, Node 26+, authenticated gh and Homebrew.\nNormal publishing also requires Xcode with XCTest. HOMEBREW_TAP_DIR overrides\n../homebrew-tap. Homebrew-only retry: npm run publish:brew\nCleanup preview: npm run cleanup\n`);
+    console.log(`Usage: npm run publish -- [--dry-run] [--resume [--resume-artifacts]]
+
+Change only version in package.json for a new release. After preflight the
+publisher synchronizes package-lock.json and both macOS bundle version fields.
+It keeps matching release notes, promotes Unreleased notes, or creates a new
+changelog section from commits since the previous release tag. If no commit
+notes are available it uses a neutral release entry; historical notes are kept.
+
+Generate README screenshots, commit pending changes on main, test/build an ARM64
+DMG, push main and its tag, upload verified assets to GitHub, publish the Homebrew
+cask in ../homebrew-tap, then clean generated output. Screenshots run after
+synchronization and before the source commit; capture failure stops publication.
+--dry-run previews synchronization and release notes without writing files.
+--resume finishes the same clean, synchronized release commit without changing
+metadata, regenerating screenshots or replacing published assets.
+
+--resume --resume-artifacts recovers an existing release from preserved DMG,
+checksums and manifest matching its existing tag commit. Current source may
+be edited or newer: no metadata synchronization, screenshots, build, tests,
+source commit/push, tag change or cleanup is performed. The checkout must
+remain unchanged during recovery.
+
+Requires macOS 14+, Apple Silicon, Node 26+, authenticated gh and Homebrew.
+Normal publishing also requires Xcode with XCTest. HOMEBREW_TAP_DIR overrides
+../homebrew-tap. Homebrew-only retry: npm run publish:brew
+Cleanup preview: npm run cleanup
+`);
     return;
   }
   await publishRelease({dryRun: Boolean(values['dry-run']), resume: Boolean(values.resume), resumeArtifacts: Boolean(values['resume-artifacts'])});
